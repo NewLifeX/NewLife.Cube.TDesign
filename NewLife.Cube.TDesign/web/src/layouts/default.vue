@@ -433,6 +433,12 @@ onBeforeUnmount(() => {
   overflow: hidden;
   white-space: nowrap;
 }
+.logo > span {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
 .logo-image {
   max-height: 32px;
   max-width: 180px;

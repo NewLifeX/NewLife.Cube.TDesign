@@ -169,7 +169,7 @@
                 :record-id="isEdit ? formRecordId : undefined"
                 :parent-value="parentValueOf(field)"
               />
-              <div v-if="field.description" class="field-description">{{ field.description }}</div>
+              <div v-if="isHintField(field)" class="field-description">{{ field.description }}</div>
               <div v-if="formErrors[field.name]" class="field-error">{{ formErrors[field.name] }}</div>
             </t-form-item>
           </div>
@@ -399,6 +399,14 @@ function isWideField(field: DataField): boolean {
 
 function isRequired(field: DataField): boolean {
   return isFieldRequired(field, formData);
+}
+
+/** 字段提示只在它比标签多出信息时才显示，避免“名称/编号”这类同义提示重复占位 */
+function isHintField(field: DataField): boolean {
+  const hint = (field.description ?? '').trim();
+  if (!hint) return false;
+  const label = (field.displayName || field.name || '').trim();
+  return hint !== label;
 }
 
 function parentValueOf(field: DataField): unknown {
@@ -1127,13 +1135,18 @@ onBeforeUnmount(() => {
 .form-grid :deep(.wide) {
   grid-column: span 2;
 }
+.form-grid :deep(.t-form__controls-content) {
+  flex-wrap: wrap;
+}
 .field-description {
+  flex: 0 0 100%;
   margin-top: 4px;
   font-size: 12px;
   color: var(--td-text-color-placeholder);
   line-height: 1.4;
 }
 .field-error {
+  flex: 0 0 100%;
   margin-top: 4px;
   font-size: 12px;
   color: var(--td-error-color);

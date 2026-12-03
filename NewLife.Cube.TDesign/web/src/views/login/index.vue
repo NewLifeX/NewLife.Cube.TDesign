@@ -524,11 +524,14 @@ function oauthLogin(name: string) {
 .oauth-name {
   font-size: 12px;
   margin-top: 4px;
-  max-width: 56px;
+  max-width: 96px;
   text-align: center;
+  line-height: 1.3;
   overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  word-break: break-all;
 }
 .register-link {
   text-align: center;
