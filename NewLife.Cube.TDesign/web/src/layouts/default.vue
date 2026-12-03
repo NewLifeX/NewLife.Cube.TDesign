@@ -1,64 +1,83 @@
 <template>
-  <t-layout>
+  <t-layout class="layout" style="min-height: 100vh">
     <!-- Sidebar（宽屏） -->
     <t-aside v-if="!isNarrow" :width="appStore.collapsed ? '64px' : '232px'" style="transition: width .3s">
-      <div style="height: 56px; display: flex; align-items: center; padding: 0 16px; font-weight: bold; font-size: 16px; color: var(--td-text-color-primary)">
-        <span v-if="!appStore.collapsed">{{ appStore.siteTitle }}</span>
+      <div class="logo">
+        <img v-if="!appStore.collapsed && siteLogo" :src="siteLogo" class="logo-image" alt="" />
+        <span v-else>{{ appStore.collapsed ? '魔' : siteName }}</span>
       </div>
-      <t-menu :collapsed="appStore.collapsed" :value="route.path" @change="(v: string) => router.push(v)" expandMutex>
-        <template v-for="item in userStore.menus" :key="item.name">
-          <t-submenu v-if="item.children?.length" :value="item.url || item.name" :title="item.displayName || item.name">
-            <t-menu-item v-for="child in item.children" :key="child.name" :value="buildUrl(child)">
-              {{ child.displayName || child.name }}
-            </t-menu-item>
-          </t-submenu>
-          <t-menu-item v-else :value="buildUrl(item)">
-            {{ item.displayName || item.name }}
-          </t-menu-item>
-        </template>
+      <div v-if="menuSearchEnabled && !appStore.collapsed" class="menu-search">
+        <t-input v-model="menuKeyword" size="small" placeholder="搜索菜单 (Ctrl+K)" clearable>
+          <template #prefix-icon><search-icon /></template>
+        </t-input>
+      </div>
+      <t-menu
+        :value="selectedKey"
+        :collapsed="appStore.collapsed"
+        :expand-mutex="false"
+        @change="onMenuChange"
+      >
+        <MenuTree :menus="filteredMenus" />
       </t-menu>
     </t-aside>
 
     <!-- Sidebar（窄屏抽屉） -->
-    <t-drawer v-model:visible="mobileMenu" placement="left" size="232px" :footer="false" :header="appStore.siteTitle">
-      <t-menu :value="route.path" @change="(v: string) => router.push(v)" expandMutex>
-        <template v-for="item in userStore.menus" :key="item.name">
-          <t-submenu v-if="item.children?.length" :value="item.url || item.name" :title="item.displayName || item.name">
-            <t-menu-item v-for="child in item.children" :key="child.name" :value="buildUrl(child)">
-              {{ child.displayName || child.name }}
-            </t-menu-item>
-          </t-submenu>
-          <t-menu-item v-else :value="buildUrl(item)">
-            {{ item.displayName || item.name }}
-          </t-menu-item>
-        </template>
+    <t-drawer v-model:visible="mobileMenu" placement="left" size="232px" :footer="false" :header="siteName">
+      <div v-if="menuSearchEnabled" class="menu-search">
+        <t-input v-model="menuKeyword" size="small" placeholder="搜索菜单" clearable>
+          <template #prefix-icon><search-icon /></template>
+        </t-input>
+      </div>
+      <t-menu :value="selectedKey" @change="onMenuChange">
+        <MenuTree :menus="filteredMenus" />
       </t-menu>
     </t-drawer>
 
     <t-layout>
       <!-- Header -->
-      <t-header style="height: 56px; display: flex; align-items: center; padding: 0 16px; border-bottom: 1px solid var(--td-component-border)">
-        <t-button theme="default" variant="text" shape="square" @click="isNarrow ? (mobileMenu = true) : (appStore.collapsed = !appStore.collapsed)">
-          <template #icon><view-list-icon /></template>
-        </t-button>
+      <t-header class="layout-header">
+        <div class="header-left">
+          <t-button theme="default" variant="text" shape="square" @click="toggleSidebar">
+            <template #icon>
+              <menu-fold-icon v-if="!isNarrow && !appStore.collapsed" />
+              <menu-unfold-icon v-else />
+            </template>
+          </t-button>
+          <t-breadcrumb>
+            <t-breadcrumb-item to="/home">首页</t-breadcrumb-item>
+            <t-breadcrumb-item v-for="item in breadcrumb" :key="item">{{ item }}</t-breadcrumb-item>
+          </t-breadcrumb>
+        </div>
 
-        <t-breadcrumb style="margin-left: 12px">
-          <t-breadcrumb-item to="/">首页</t-breadcrumb-item>
-          <t-breadcrumb-item v-if="route.path !== '/'">{{ route.path }}</t-breadcrumb-item>
-        </t-breadcrumb>
-
-        <div style="flex: 1" />
-
-        <t-button theme="default" variant="text" shape="square" @click="appStore.toggleDark">
-          <template #icon>
-            <sunny-icon v-if="appStore.darkMode" />
-            <moon-icon v-else />
-          </template>
-        </t-button>
-
-        <t-dropdown :options="userDropdown" @click="handleUserAction" trigger="click" style="margin-left: 8px">
-          <t-button theme="default" variant="text">{{ userStore.displayName }}</t-button>
-        </t-dropdown>
+        <div class="header-right">
+          <t-tooltip content="搜索菜单 (Ctrl+K)">
+            <t-button v-if="menuSearchEnabled" theme="default" variant="text" shape="square" title="搜索菜单" @click="searchVisible = true">
+              <template #icon><search-icon /></template>
+            </t-button>
+          </t-tooltip>
+          <t-tooltip content="刷新当前页">
+            <t-button theme="default" variant="text" shape="square" title="刷新当前页" @click="refreshPage">
+              <template #icon><refresh-icon /></template>
+            </t-button>
+          </t-tooltip>
+          <LanguageSwitch />
+          <t-tooltip :content="appStore.darkMode ? '切换到浅色' : '切换到深色'">
+            <t-button theme="default" variant="text" shape="square" :title="appStore.darkMode ? '切换到浅色' : '切换到深色'" @click="appStore.toggleDarkMode">
+              <template #icon>
+                <sunny-icon v-if="appStore.darkMode" />
+                <moon-icon v-else />
+              </template>
+            </t-button>
+          </t-tooltip>
+          <t-dropdown :options="userDropdown" trigger="click" @click="onUserMenuClick">
+            <t-button theme="default" variant="text" class="header-user">
+              <t-avatar size="28px" :image="userStore.userInfo?.avatar || undefined">
+                {{ (userStore.displayName || 'U').charAt(0) }}
+              </t-avatar>
+              <span class="header-user-name">{{ userStore.displayName }}</span>
+            </t-button>
+          </t-dropdown>
+        </div>
       </t-header>
 
       <!-- Content -->
@@ -68,39 +87,118 @@
             v-for="t in tabs"
             :key="t.id"
             :theme="t.id === activeTabId ? 'primary' : 'default'"
+            :closable="t.closable"
             @click="activateTab(t)"
+            @close="closeTabAndNavigate(t.id)"
           >
             {{ t.title }}
           </t-tag>
-          <t-button variant="text" size="small" @click="closeAll">关闭全部</t-button>
+          <t-dropdown :options="tabActions" trigger="click" @click="onTabAction">
+            <t-button theme="default" variant="text" size="small">更多</t-button>
+          </t-dropdown>
         </div>
         <router-view />
       </t-content>
     </t-layout>
+
+    <!-- 菜单搜索 -->
+    <MenuSearch v-model="searchVisible" />
+
+    <!-- AI 助手：登录后所有布局页面显示，组件内读取站点配置控制显隐 -->
+    <AiAssistant />
   </t-layout>
 </template>
 
 <script setup lang="ts">
-import { onBeforeUnmount, onMounted, ref, watch } from 'vue';
+import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
-import { closeAllTabs, closeTab, createTab, openTab, shouldAutoCollapseSidebar, type TabItem } from '@newlifex/cube';
-import { ViewListIcon, SunnyIcon, MoonIcon } from 'tdesign-icons-vue-next';
+import { MessagePlugin } from 'tdesign-vue-next';
+import { MenuFoldIcon, MenuUnfoldIcon, MoonIcon, RefreshIcon, SearchIcon, SunnyIcon } from 'tdesign-icons-vue-next';
+import {
+  closeAllTabs,
+  closeOtherTabs,
+  closeTab,
+  createTab,
+  openTab,
+  shouldAutoCollapseSidebar,
+  type MenuItem,
+  type TabItem,
+} from '@newlifex/cube';
+import MenuTree from '@/components/MenuTree.vue';
+import MenuSearch from '@/components/MenuSearch.vue';
+import LanguageSwitch from '@/components/LanguageSwitch.vue';
+import AiAssistant from '@/components/AiAssistant.vue';
 import { useAppStore } from '@/stores/app';
 import { useUserStore } from '@/stores/user';
 import { api } from '@/api';
-import type { MenuItem } from '@newlifex/cube';
+import { filterMenus, findMenuChain } from '@/utils/menu';
+import { saveTenant } from '@/utils/tenant';
 
+const route = useRoute();
+const router = useRouter();
 const appStore = useAppStore();
 const userStore = useUserStore();
 
-// --- 多标签页 ---
+const siteName = computed(() => appStore.siteConfig?.name || '魔方管理平台');
+const siteLogo = computed(() => appStore.siteConfig?.logo || '');
+const menuSearchEnabled = computed(() => appStore.siteConfig?.features?.menuSearch !== false);
+const menuKeyword = ref('');
+const filteredMenus = computed(() => filterMenus(userStore.menus as MenuItem[], menuKeyword.value));
+const searchVisible = ref(false);
+
+/** 搜索命中的分组节点，用于搜索时自动展开，避免结果被折叠隐藏 */
+const keywordGroups = computed(() => {
+  const keys: string[] = [];
+  const walk = (items: MenuItem[]) => {
+    for (const item of items) {
+      const children = (item.children ?? []) as MenuItem[];
+      if (children.length) {
+        keys.push('sub-' + item.id);
+        walk(children);
+      }
+    }
+  };
+  walk(filteredMenus.value as MenuItem[]);
+  return keys;
+});
+
+// ── 多标签页 ──
 const tabs = ref<TabItem[]>([]);
 const activeTabId = ref('');
+const TABS_KEY = 'cube.tdesign.tabs';
+
+function loadTabs() {
+  try {
+    const raw = localStorage.getItem(TABS_KEY);
+    if (!raw) return;
+    const parsed = JSON.parse(raw) as TabItem[];
+    if (Array.isArray(parsed)) tabs.value = parsed.filter((item) => item?.id && item?.fullPath);
+  } catch {
+    /* ignore */
+  }
+}
+
+function saveTabs() {
+  try {
+    localStorage.setItem(TABS_KEY, JSON.stringify(tabs.value));
+  } catch {
+    /* ignore */
+  }
+}
+
+function ensureHomeTab() {
+  if (tabs.value.length) return;
+  tabs.value = [createTab('/home', '/home', '首页')];
+  activeTabId.value = tabs.value[0].id;
+}
 
 function syncTab() {
-  const tab = createTab(route.path, route.fullPath, (route.meta.title as string) || route.path);
+  const chain = findMenuChain(userStore.menus as MenuItem[], route.path);
+  const title = chain.length ? chain[chain.length - 1].displayName || chain[chain.length - 1].name : (route.meta.title as string) || route.path;
+  const tab = createTab(route.path, route.fullPath, title);
   tabs.value = openTab(tabs.value, tab);
   activeTabId.value = tab.id;
+  saveTabs();
 }
 
 function activateTab(tab: TabItem) {
@@ -111,11 +209,17 @@ function activateTab(tab: TabItem) {
 function closeTabAndNavigate(id: string) {
   const result = closeTab(tabs.value, id, activeTabId.value);
   tabs.value = result.tabs;
+  saveTabs();
   if (result.nextActiveId) {
     activeTabId.value = result.nextActiveId;
     const next = tabs.value.find((t) => t.id === result.nextActiveId);
     if (next) void router.push(next.fullPath);
   }
+}
+
+function closeOthers() {
+  tabs.value = closeOtherTabs(tabs.value, activeTabId.value);
+  saveTabs();
 }
 
 function closeAll() {
@@ -125,34 +229,135 @@ function closeAll() {
     activeTabId.value = home.id;
     void router.push(home.fullPath);
   }
+  saveTabs();
 }
 
-watch(() => route.fullPath, syncTab, { immediate: true });
-const router = useRouter();
-const route = useRoute();
+const tabActions = [
+  { content: '关闭其它', value: 'others' },
+  { content: '关闭全部', value: 'all' },
+];
 
-const userDropdown = [{ content: '退出登录', value: 'logout' }];
-
-function buildUrl(item: MenuItem): string {
-  return item.url?.startsWith('/') ? item.url : `/${item.url ?? ''}`;
+function onTabAction(data: { value?: string | number }) {
+  if (data.value === 'others') closeOthers();
+  else if (data.value === 'all') closeAll();
 }
 
-function handleUserAction(data: { value: string }) {
-  if (data.value === 'logout') {
-    userStore.logout();
-    router.push('/login');
+// ── 菜单与面包屑 ──
+const selectedKey = computed(() => {
+  const path = route.path.replace(/\/+$/, '');
+  const chain = findMenuChain(userStore.menus as MenuItem[], path);
+  const leaf = chain[chain.length - 1];
+  const url = leaf?.url ?? path;
+  return url.startsWith('/') ? url : `/${url}`;
+});
+
+const breadcrumb = computed(() => {
+  const special: Record<string, string> = {
+    '/home': '首页',
+    '/account/profile': '个人资料',
+    '/account/security': '安全设置',
+  };
+  if (special[route.path]) return [];
+  const chain = findMenuChain(userStore.menus as MenuItem[], route.path);
+  const names = chain.slice(1).map((item) => item.displayName || item.name);
+  if (names.length) return names;
+  return (route.meta.title as string) && route.path !== '/home' ? [route.meta.title as string] : [];
+});
+
+function onMenuChange(value: string) {
+  if (value && !value.startsWith('sub-') && !value.startsWith('menu-')) {
+    void router.push(value);
   }
 }
 
-// 窄屏使用抽屉菜单；宽屏恢复用户手动展开
+/** 搜索时展开命中的分组，清空后回到当前路由所在链路 */
+watch(menuKeyword, (value) => {
+  if (!value.trim()) return;
+  // TDesign 菜单默认展开全部子菜单，搜索过滤后无需额外展开
+  void keywordGroups.value;
+});
+
+watch(
+  () => route.fullPath,
+  () => {
+    syncTab();
+    mobileMenu.value = false;
+  },
+);
+
+// ── 用户菜单 / 租户 ──
+const tenantOptions = computed(() => {
+  const info = userStore.userInfo;
+  if (!info?.enableTenant) return [];
+  const list = [...(info.tenants ?? [])];
+  if (info.isSystemAdmin) list.unshift({ id: 0, name: '管理后台' } as (typeof list)[number]);
+  return list;
+});
+
+const userDropdown = computed(() => {
+  const options: Array<{ content: string; value: string }> = [
+    { content: '个人资料', value: 'profile' },
+    { content: '安全设置', value: 'security' },
+  ];
+  for (const tenant of tenantOptions.value) {
+    options.push({
+      content: `切换租户：${tenant.name || tenant.code}（${tenant.id === 0 ? '管理后台' : '租户'}）`,
+      value: `tenant:${tenant.id}`,
+    });
+  }
+  options.push({ content: '退出登录', value: 'logout' });
+  return options;
+});
+
+async function onUserMenuClick(data: { value?: string | number }) {
+  const key = String(data.value ?? '');
+  if (key === 'profile') void router.push('/account/profile');
+  else if (key === 'security') void router.push('/account/security');
+  else if (key === 'logout') await handleLogout();
+  else if (key.startsWith('tenant:')) {
+    const tenantId = Number(key.slice('tenant:'.length));
+    try {
+      const res = await api.user.switchTenant(tenantId);
+      if (res.code !== 0) {
+        MessagePlugin.error(res.message || '切换租户失败');
+        return;
+      }
+      const tenant = tenantOptions.value.find((item) => item.id === tenantId);
+      saveTenant(tenant?.code ?? '');
+      MessagePlugin.success('租户已切换');
+      window.location.reload();
+    } catch (ex) {
+      MessagePlugin.error(ex instanceof Error ? ex.message : '切换租户失败');
+    }
+  }
+}
+
+async function handleLogout() {
+  await userStore.logout();
+  try {
+    localStorage.removeItem(TABS_KEY);
+  } catch {
+    /* ignore */
+  }
+  await router.push('/login');
+}
+
+function refreshPage() {
+  window.location.reload();
+}
+
+// ── 响应式 ──
 const isNarrow = ref(false);
 const mobileMenu = ref(false);
 let autoCollapsed = false;
 
-function syncResponsive() {
-  
+function toggleSidebar() {
+  if (isNarrow.value) mobileMenu.value = true;
+  else appStore.toggleCollapsed();
+}
 
-const narrow = shouldAutoCollapseSidebar(window.innerWidth);
+function syncResponsive() {
+  const narrow = shouldAutoCollapseSidebar(window.innerWidth);
   isNarrow.value = narrow;
   if (narrow) {
     if (!appStore.collapsed) {
@@ -168,54 +373,109 @@ const narrow = shouldAutoCollapseSidebar(window.innerWidth);
   }
 }
 
-watch(
-  () => router.currentRoute.value.fullPath,
-  () => {
-    mobileMenu.value = false;
-  },
-);
+function onGlobalKeydown(event: KeyboardEvent) {
+  if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'k') {
+    if (!menuSearchEnabled.value) return;
+    event.preventDefault();
+    searchVisible.value = true;
+  }
+}
 
-onMounted(async () => {
+// ── 初始化 ──
+async function init() {
+  loadTabs();
+  ensureHomeTab();
   syncResponsive();
-  window.addEventListener('resize', syncResponsive);
-
   try {
-    const res = await api.site.getSite();
-    if (res?.data) appStore.siteConfig = res.data;
-  } catch { /* ignore */ }
+    await appStore.fetchSiteConfig();
+  } catch {
+    /* 站点配置失败不阻塞 */
+  }
+  try {
+    await userStore.fetchUserInfo();
+    await userStore.fetchMenus();
+  } catch {
+    await router.push('/login');
+  }
+  syncTab();
+}
 
-  await userStore.fetchUserInfo();
-  if (!userStore.isLoggedIn) { router.push('/login'); return; }
-  await userStore.fetchMenus();
+onMounted(() => {
+  void init();
+  window.addEventListener('resize', syncResponsive);
+  window.addEventListener('keydown', onGlobalKeydown);
 });
 
-onBeforeUnmount(() => window.removeEventListener('resize', syncResponsive));
+onBeforeUnmount(() => {
+  window.removeEventListener('resize', syncResponsive);
+  window.removeEventListener('keydown', onGlobalKeydown);
+});
 </script>
 
 <style scoped>
-.t-layout {
+.layout {
   height: 100vh;
 }
-.t-layout .t-aside {
+.layout .t-aside {
   border-right: 1px solid var(--td-component-border);
+  background: var(--td-bg-color-container);
+  overflow: hidden;
+}
+.logo {
+  height: 56px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0 16px;
+  font-weight: bold;
+  font-size: 16px;
+  color: var(--td-text-color-primary);
+  overflow: hidden;
+  white-space: nowrap;
+}
+.logo-image {
+  max-height: 32px;
+  max-width: 180px;
+}
+.menu-search {
+  padding: 4px 12px 8px;
+}
+.layout-header {
+  height: 56px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 16px;
+  border-bottom: 1px solid var(--td-component-border);
+  background: var(--td-bg-color-container);
+}
+.header-left,
+.header-right {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.header-user-name {
+  margin-left: 8px;
 }
 .layout-content {
   padding: 16px;
   overflow: auto;
   background: var(--td-bg-color-page);
 }
-
-@media (max-width: 767px) {
-  .layout-content {
-    padding: 8px;
-  }
-}
-
 .tab-strip {
   display: flex;
   align-items: center;
   flex-wrap: wrap;
   gap: 8px;
   margin-bottom: 12px;
+}
+@media (max-width: 767px) {
+  .layout-content {
+    padding: 8px;
+  }
+  .header-user-name {
+    display: none;
+  }
 }
 </style>
