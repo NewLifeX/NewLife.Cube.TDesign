@@ -1,0 +1,220 @@
+<template>
+  <div class="profile-page">
+    <t-loading :loading="loading" size="small" style="width: 100%">
+      <t-card title="个人资料" class="profile-card">
+        <template #actions>
+          <t-space>
+            <t-button variant="outline" @click="router.push('/home')">返回首页</t-button>
+            <t-button theme="primary" :loading="saving" @click="save">保存</t-button>
+          </t-space>
+        </template>
+
+        <t-alert v-if="error" theme="error" :message="error" class="profile-alert" />
+
+        <div class="avatar-block">
+          <t-avatar size="72px" :image="form.avatar || undefined">
+            {{ (form.displayName || form.name || 'U').charAt(0) }}
+          </t-avatar>
+          <div class="avatar-actions">
+            <t-input v-model="form.avatar" placeholder="头像地址" clearable style="width: 320px" />
+            <t-button variant="outline" :loading="uploading" @click="chooseAvatar">上传头像</t-button>
+            <input ref="avatarInput" type="file" accept="image/*" class="hidden-input" @change="onAvatarFile" />
+          </div>
+        </div>
+
+        <t-form :data="form" label-align="top">
+          <div class="profile-grid">
+            <t-form-item label="用户名">
+              <t-input :value="form.name" disabled />
+            </t-form-item>
+            <t-form-item label="角色">
+              <t-input :value="form.roleName || '-'" disabled />
+            </t-form-item>
+            <t-form-item label="昵称">
+              <t-input v-model="form.displayName" clearable />
+            </t-form-item>
+            <t-form-item label="性别">
+              <t-select v-model="form.sex">
+                <t-option :value="0" label="未知" />
+                <t-option :value="1" label="男" />
+                <t-option :value="2" label="女" />
+              </t-select>
+            </t-form-item>
+            <t-form-item label="邮箱">
+              <t-input v-model="form.mail" placeholder="请输入邮箱" clearable />
+            </t-form-item>
+            <t-form-item label="手机">
+              <t-input v-model="form.mobile" placeholder="请输入手机号" clearable />
+            </t-form-item>
+            <t-form-item label="生日">
+              <t-date-picker v-model="form.birthday" style="width: 100%" clearable />
+            </t-form-item>
+            <t-form-item label="注册时间">
+              <t-input :value="form.registerTime || '-'" disabled />
+            </t-form-item>
+            <t-form-item label="备注" class="wide">
+              <t-textarea v-model="form.remark" :autosize="{ minRows: 2 }" />
+            </t-form-item>
+          </div>
+        </t-form>
+      </t-card>
+    </t-loading>
+  </div>
+</template>
+
+<script setup lang="ts">
+import { onMounted, reactive, ref } from 'vue';
+import { useRouter } from 'vue-router';
+import { MessagePlugin } from 'tdesign-vue-next';
+import type { UserInfo } from '@newlifex/cube';
+import { api } from '@/api';
+import { useUserStore } from '@/stores/user';
+
+const router = useRouter();
+const userStore = useUserStore();
+const loading = ref(false);
+const saving = ref(false);
+const uploading = ref(false);
+const error = ref('');
+const avatarInput = ref<HTMLInputElement | null>(null);
+
+const form = reactive({
+  name: '',
+  displayName: '',
+  roleName: '',
+  sex: 0,
+  mail: '',
+  mobile: '',
+  birthday: '',
+  avatar: '',
+  remark: '',
+  registerTime: '',
+});
+
+function applyUser(info: UserInfo | null | undefined) {
+  if (!info) return;
+  form.name = info.name ?? '';
+  form.displayName = info.displayName ?? '';
+  form.roleName = info.roleName ?? '';
+  form.sex = Number(info.sex ?? 0) || 0;
+  form.mail = info.mail ?? '';
+  form.mobile = info.mobile ?? '';
+  form.birthday = info.birthday && !info.birthday.startsWith('0001') ? String(info.birthday).slice(0, 10) : '';
+  form.avatar = info.avatar ?? '';
+  form.remark = info.remark ?? '';
+  form.registerTime = info.registerTime && !info.registerTime.startsWith('0001') ? String(info.registerTime) : '';
+}
+
+async function load() {
+  loading.value = true;
+  error.value = '';
+  try {
+    const res = await api.user.profile();
+    applyUser(res.data);
+  } catch (ex) {
+    error.value = ex instanceof Error ? ex.message : '资料加载失败';
+  } finally {
+    loading.value = false;
+  }
+}
+
+function chooseAvatar() {
+  avatarInput.value?.click();
+}
+
+async function onAvatarFile(event: Event) {
+  const input = event.target as HTMLInputElement;
+  const file = input.files?.[0];
+  input.value = '';
+  if (!file) return;
+  uploading.value = true;
+  try {
+    const res = await api.page.uploadFile('/Admin/User', file, { id: Number(userStore.userInfo?.id ?? 0), title: '头像' });
+    const path = res.data?.filePath;
+    if (path) {
+      form.avatar = String(path);
+      MessagePlugin.success('头像已上传，保存后生效');
+    } else {
+      MessagePlugin.error(res.message || '上传失败');
+    }
+  } catch (ex) {
+    MessagePlugin.error(ex instanceof Error ? ex.message : '上传失败');
+  } finally {
+    uploading.value = false;
+  }
+}
+
+async function save() {
+  saving.value = true;
+  error.value = '';
+  try {
+    const res = await api.user.updateProfile({
+      id: Number(userStore.userInfo?.id ?? 0),
+      displayName: form.displayName,
+      sex: form.sex,
+      mail: form.mail || null,
+      mobile: form.mobile || null,
+      birthday: form.birthday || null,
+      avatar: form.avatar || null,
+      remark: form.remark || null,
+    });
+    if (res.code !== 0) {
+      error.value = res.message || '保存失败';
+      return;
+    }
+    MessagePlugin.success('资料已保存');
+    await userStore.fetchUserInfo();
+    applyUser(res.data);
+  } catch (ex) {
+    error.value = ex instanceof Error ? ex.message : '保存失败';
+  } finally {
+    saving.value = false;
+  }
+}
+
+onMounted(load);
+</script>
+
+<style scoped>
+.profile-page {
+  padding: 0 16px 16px;
+}
+.profile-card {
+  max-width: 960px;
+  margin: 0 auto;
+}
+.profile-alert {
+  margin-bottom: 12px;
+}
+.avatar-block {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  margin-bottom: 16px;
+}
+.avatar-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.hidden-input {
+  display: none;
+}
+.profile-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0 16px;
+}
+.profile-grid :deep(.wide) {
+  grid-column: span 2;
+}
+@media (max-width: 767px) {
+  .profile-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .profile-grid :deep(.wide) {
+    grid-column: span 1;
+  }
+}
+</style>

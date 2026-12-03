@@ -109,18 +109,17 @@
     </template>
   </t-input>
 
-  <!-- 图片 / 附件：字段值即地址，给出预览与地址输入（上传由业务页处理） -->
+  <!-- 图片 / 附件：支持上传与地址手填 -->
   <div v-else-if="wt === 'image'" class="field-image">
     <img v-if="modelValue" :src="modelValue" alt="" class="field-image__preview" />
     <t-input :value="modelValue ?? ''" placeholder="图片地址" @change="(v: any) => emit('update:modelValue', v)" />
+    <t-button v-if="canUpload" variant="outline" :loading="uploading" @click="chooseFile">上传</t-button>
   </div>
 
-  <t-input
-    v-else-if="wt === 'file'"
-    :value="modelValue ?? ''"
-    placeholder="附件地址"
-    @change="(v: any) => emit('update:modelValue', v)"
-  />
+  <div v-else-if="wt === 'file'" class="field-file">
+    <t-input :value="modelValue ?? ''" placeholder="附件地址" @change="(v: any) => emit('update:modelValue', v)" />
+    <t-button v-if="canUpload" variant="outline" :loading="uploading" @click="chooseFile">上传</t-button>
+  </div>
 
   <span v-else-if="wt === 'readonly'" class="field-readonly">{{ modelValue ?? '-' }}</span>
 
@@ -131,10 +130,13 @@
     :placeholder="'请输入' + label"
     @change="(v: any) => emit('update:modelValue', v)"
   />
+
+  <input ref="fileInput" type="file" class="hidden-input" @change="onFileChange" />
 </template>
 
 <script setup lang="ts">
 import { computed, onMounted, ref, watch } from 'vue';
+import { MessagePlugin } from 'tdesign-vue-next';
 import type { AreaOption, DataField, TimeSpanParts, TimeSpanUnit } from '@newlifex/cube';
 import {
   createAreaCascade,
@@ -144,8 +146,19 @@ import {
   timeSpanUnitOfDescription,
 } from '@newlifex/cube';
 import { api } from '@/api';
+import { createLovLoader, type LovOption } from '@/utils/lov';
 
-const props = defineProps<{ field: DataField; modelValue: any; disabled?: boolean }>();
+const props = defineProps<{
+  field: DataField;
+  modelValue: any;
+  disabled?: boolean;
+  /** 实体路径（上传接口使用） */
+  uploadType?: string;
+  /** 主记录主键（编辑时关联附件） */
+  recordId?: number | string;
+  /** 级联父字段当前值（当前控件未使用，保留统一接口） */
+  parentValue?: unknown;
+}>();
 const emit = defineEmits<{ 'update:modelValue': [v: any] }>();
 
 const mapping = computed(() => resolveWidget(props.field));
@@ -171,6 +184,36 @@ const inputType = computed(() => {
 
 const precisionOf = computed(() => Number(mapping.value.props?.precision ?? props.field.scale ?? 0) || 0);
 
+// ── 上传（图片 / 附件） ──
+const fileInput = ref<HTMLInputElement | null>(null);
+const uploading = ref(false);
+const canUpload = computed(() => (wt.value === 'image' || wt.value === 'file') && !!props.uploadType && !props.disabled);
+
+function chooseFile() {
+  fileInput.value?.click();
+}
+
+async function onFileChange(event: Event) {
+  const input = event.target as HTMLInputElement;
+  const file = input.files?.[0];
+  input.value = '';
+  if (!file || !props.uploadType) return;
+  uploading.value = true;
+  try {
+    const res = await api.page.uploadFile(props.uploadType, file, {
+      id: Number(props.recordId ?? 0) || 0,
+      title: label.value,
+    });
+    const path = res.data?.filePath;
+    if (path) emit('update:modelValue', String(path));
+    else MessagePlugin.error(res.message || '上传失败');
+  } catch (ex) {
+    MessagePlugin.error(ex instanceof Error ? ex.message : '上传失败');
+  } finally {
+    uploading.value = false;
+  }
+}
+
 function toNumber(v: any): number | undefined {
   if (v === null || v === undefined || v === '') return undefined;
   const n = Number(v);
@@ -179,9 +222,32 @@ function toNumber(v: any): number | undefined {
 
 const options = computed(() => {
   const ds = (mapping.value.props?.dataSource ?? props.field.dataSource) as Record<string, string> | undefined;
-  if (!ds) return [] as { value: string; label: string }[];
-  return Object.entries(ds).map(([value, text]) => ({ value, label: text }));
+  if (ds && Object.keys(ds).length > 0) return Object.entries(ds).map(([value, text]) => ({ value, label: text }));
+  return lovOptions.value;
 });
+
+// ── 值集（LOV）：无本地字典时按 lovCode 异步加载 ──
+const lovLoader = createLovLoader(api.client as any);
+const lovOptions = ref<LovOption[]>([]);
+
+watch(
+  [() => props.field.name, () => props.field.lovCode, wt],
+  () => {
+    lovOptions.value = [];
+    const ds = (mapping.value.props?.dataSource ?? props.field.dataSource) as Record<string, string> | undefined;
+    if (ds && Object.keys(ds).length > 0) return;
+    if (!isSelect.value || !props.field.lovCode) return;
+    void lovLoader
+      .load(props.field)
+      .then((list) => {
+        lovOptions.value = list;
+      })
+      .catch(() => {
+        lovOptions.value = [];
+      });
+  },
+  { immediate: true },
+);
 
 function toMultiArray(v: any): string[] {
   if (v == null || v === '') return [];
@@ -290,6 +356,17 @@ watch(
   align-items: center;
   gap: 8px;
   width: 100%;
+}
+
+.field-file {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+}
+
+.hidden-input {
+  display: none;
 }
 
 .field-image__preview {
