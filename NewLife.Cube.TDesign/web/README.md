@@ -24,7 +24,7 @@ pnpm build    # 输出到 ../wwwroot
 ```bash
 pnpm test:unit
 
-# E2E（需先构建 CubeDemo，webServer 会自动启动，端口 7120）
+# E2E（需先构建 UserCenter，webServer 会自动启动，端口 7120）
 cd ../../E2ETest
 pnpm install
 npx playwright install chromium

@@ -46,8 +46,8 @@ describe('登录回跳', () => {
 
 describe('LOV 编码', () => {
   it('识别枚举与列表前缀', () => {
-    expect(resolveLovType('Enum.CubeDemo.Kind')).toBe('ENUM');
-    expect(resolveLovType('List.CubeDemo.Role')).toBe('LIST');
+    expect(resolveLovType('Enum.UserCenter.Kind')).toBe('ENUM');
+    expect(resolveLovType('List.UserCenter.Role')).toBe('LIST');
     expect(resolveLovType('Other.X')).toBeNull();
     expect(resolveLovType()).toBeNull();
   });
