@@ -7,23 +7,23 @@
     <t-card class="register-card" :bordered="false">
       <template #header>
         <div class="register-header">
-          <h2>注册账号</h2>
+          <h2>{{ $t('注册账号') }}</h2>
           <p v-if="siteName" class="register-sub">{{ siteName }}</p>
         </div>
       </template>
 
-      <t-alert v-if="!configReady" theme="info" message="正在读取注册配置..." />
-      <t-alert v-else-if="!registerEnabled" theme="warning" message="站点未开放自助注册，请联系管理员开通账号" />
+      <t-alert v-if="!configReady" theme="info" :message="$t('正在读取注册配置...')" />
+      <t-alert v-else-if="!registerEnabled" theme="warning" :message="$t('站点未开放自助注册，请联系管理员开通账号')" />
 
       <template v-else-if="activation">
-        <t-alert theme="success" message="注册成功，请先完成账号激活" />
+        <t-alert theme="success" :message="$t('注册成功，请先完成账号激活')" />
         <div class="activation-block">
-          <p>激活信息已发送到：{{ activation.target }}</p>
-          <p v-if="activation.channels.length">渠道：{{ activation.channels.join('、') }}</p>
+          <p>{{ $t('激活信息已发送到：') }}{{ activation.target }}</p>
+          <p v-if="activation.channels.length">{{ $t('渠道：') }}{{ activation.channels.join('、') }}</p>
           <t-space>
-            <t-button theme="primary" :loading="resending" @click="resendActivation">重新发送激活信息</t-button>
-            <t-button variant="outline" @click="router.push('/activate')">去激活页</t-button>
-            <t-button variant="text" @click="router.push('/login')">返回登录</t-button>
+            <t-button theme="primary" :loading="resending" @click="resendActivation">{{ $t('重新发送激活信息') }}</t-button>
+            <t-button variant="outline" @click="router.push('/activate')">{{ $t('去激活页') }}</t-button>
+            <t-button variant="text" @click="router.push('/login')">{{ $t('返回登录') }}</t-button>
           </t-space>
         </div>
       </template>
@@ -33,21 +33,21 @@
           <t-tab-panel v-for="tab in tabList" :key="tab.value" :value="tab.value" :label="tab.label" />
         </t-tabs>
 
-        <t-alert v-if="oauthMode" theme="info" message="第三方账号首次登录，请补全密码完成本地账号创建" style="margin-bottom: 12px" />
-        <t-alert v-if="requireMailVerify && !oauthMode" theme="warning" message="站点要求邮箱验证：注册后需先完成邮箱激活才能登录" style="margin-bottom: 12px" />
-        <t-alert v-if="requireMobileVerify && !oauthMode" theme="warning" message="站点要求手机验证：注册后需先完成手机激活才能登录" style="margin-bottom: 12px" />
+        <t-alert v-if="oauthMode" theme="info" :message="$t('第三方账号首次登录，请补全密码完成本地账号创建')" style="margin-bottom: 12px" />
+        <t-alert v-if="requireMailVerify && !oauthMode" theme="warning" :message="$t('站点要求邮箱验证：注册后需先完成邮箱激活才能登录')" style="margin-bottom: 12px" />
+        <t-alert v-if="requireMobileVerify && !oauthMode" theme="warning" :message="$t('站点要求手机验证：注册后需先完成手机激活才能登录')" style="margin-bottom: 12px" />
         <t-alert v-if="error" theme="error" :message="error" style="margin-bottom: 12px" />
 
         <t-form :label-width="0">
           <t-form-item v-if="activeTab === 'password' || oauthMode">
-            <t-input v-model="form.username" placeholder="用户名" :readonly="oauthMode" clearable />
+            <t-input v-model="form.username" :placeholder="$t('用户名')" :readonly="oauthMode" clearable />
           </t-form-item>
           <t-form-item v-if="activeTab === 'password' || activeTab === 'mail' || oauthMode">
-            <t-input v-model="form.email" placeholder="邮箱（用于激活与找回密码）" clearable />
+            <t-input v-model="form.email" :placeholder="$t('邮箱（用于激活与找回密码）')" clearable />
           </t-form-item>
 
           <t-form-item v-if="activeTab === 'mobile'">
-            <t-input v-model="form.mobile" placeholder="手机号" clearable>
+            <t-input v-model="form.mobile" :placeholder="$t('手机号')" clearable>
               <template #suffix>
                 <t-button variant="text" :disabled="countdown > 0" :loading="sending" @click="sendCode('Sms')">
                   {{ countdown > 0 ? `${countdown}s` : '发送验证码' }}
@@ -57,7 +57,7 @@
           </t-form-item>
 
           <t-form-item v-if="activeTab === 'mail'">
-            <t-input v-model="form.emailCodeTarget" placeholder="邮箱地址" clearable>
+            <t-input v-model="form.emailCodeTarget" :placeholder="$t('邮箱地址')" clearable>
               <template #suffix>
                 <t-button variant="text" :disabled="countdown > 0" :loading="sending" @click="sendCode('Mail')">
                   {{ countdown > 0 ? `${countdown}s` : '发送验证码' }}
@@ -67,19 +67,19 @@
           </t-form-item>
 
           <t-form-item v-if="activeTab === 'mobile' || activeTab === 'mail'">
-            <t-input v-model="form.code" placeholder="验证码" clearable />
+            <t-input v-model="form.code" :placeholder="$t('验证码')" clearable />
           </t-form-item>
           <t-form-item v-if="showCaptcha">
             <div class="captcha-row">
-              <t-input v-model="captchaCode" placeholder="图形验证码" class="captcha-input" clearable />
-              <div class="captcha-image" title="点击刷新" @click="loadCaptcha">
+              <t-input v-model="captchaCode" :placeholder="$t('图形验证码')" class="captcha-input" clearable />
+              <div class="captcha-image" :title="$t('点击刷新')" @click="loadCaptcha">
                 <img v-if="captchaImageSrc" :src="captchaImageSrc" alt="验证码" />
                 <span v-else v-html="captchaSvg"></span>
               </div>
             </div>
           </t-form-item>
-          <t-form-item><t-input v-model="form.password" type="password" placeholder="密码" clearable /></t-form-item>
-          <t-form-item><t-input v-model="form.confirmPassword" type="password" placeholder="确认密码" clearable /></t-form-item>
+          <t-form-item><t-input v-model="form.password" type="password" :placeholder="$t('密码')" clearable /></t-form-item>
+          <t-form-item><t-input v-model="form.confirmPassword" type="password" :placeholder="$t('确认密码')" clearable /></t-form-item>
           <t-form-item>
             <t-button theme="primary" block :loading="loading" :disabled="rateLimit > 0" @click="onSubmit">
               {{ oauthMode ? '完成绑定并登录' : '立即注册' }}
@@ -89,14 +89,15 @@
       </template>
 
       <div class="register-footer-link">
-        <span>已有账号？</span>
-        <t-link theme="primary" @click="router.push('/login')">去登录</t-link>
+        <span>{{ $t('已有账号？') }}</span>
+        <t-link theme="primary" @click="router.push('/login')">{{ $t('去登录') }}</t-link>
       </div>
     </t-card>
   </div>
 </template>
 
 <script setup lang="ts">
+import { translate as $t } from '@/utils/i18n';
 import { computed, onBeforeUnmount, onMounted, reactive, ref } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import { MessagePlugin } from 'tdesign-vue-next';
@@ -324,23 +325,23 @@ const onSubmit = async () => {
     const token = data.accessToken || data.token;
     if (token) {
       api.tokenManager.setToken(token, data.expireIn);
-      MessagePlugin.success('注册成功');
+      MessagePlugin.success($t('注册成功'));
       await router.push('/');
       return;
     }
     if (data.pendingActivation) {
       const target = (data.targets ?? [])[0] || form.email || form.mobile || form.emailCodeTarget || form.username;
       activation.value = { target, channels: (data.channels ?? []).map(String) };
-      MessagePlugin.success('注册成功，请完成激活');
+      MessagePlugin.success($t('注册成功，请完成激活'));
       return;
     }
     if (/激活|activate/i.test(res.message ?? '')) {
       const target = form.email || form.mobile || form.emailCodeTarget || form.username;
       activation.value = { target, channels: [] };
-      MessagePlugin.success('注册成功，请完成激活');
+      MessagePlugin.success($t('注册成功，请完成激活'));
       return;
     }
-    MessagePlugin.success('注册成功，请登录');
+    MessagePlugin.success($t('注册成功，请登录'));
     await router.push('/login');
   } catch (err: unknown) {
     const outcome = classifyAuthError(err);
@@ -363,7 +364,7 @@ async function resendActivation() {
   try {
     const channel = activation.value.channels[0] === 'sms' ? 'Sms' : 'Mail';
     await api.user.sendActivateCode(channel, activation.value.target);
-    MessagePlugin.success('激活信息已发送');
+    MessagePlugin.success($t('激活信息已发送'));
   } catch (err: unknown) {
     MessagePlugin.error(classifyAuthError(err).message || '发送失败');
   } finally {

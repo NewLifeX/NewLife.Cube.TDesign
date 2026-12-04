@@ -6,15 +6,15 @@
   <div class="notify-page">
     <div class="page-head">
       <div>
-        <h2>消息中心</h2>
-        <p>站内信与外部渠道通知的收件箱。实时连接优先 SSE，失败自动降级为 60 秒轮询。</p>
+        <h2>{{ $t('消息中心') }}</h2>
+        <p>{{ $t('站内信与外部渠道通知的收件箱。实时连接优先 SSE，失败自动降级为 60 秒轮询。') }}</p>
       </div>
       <t-space>
         <t-tag :theme="store.realtime ? 'success' : 'default'" variant="light">
           {{ store.realtime ? '实时已连接' : '轮询模式' }}
         </t-tag>
-        <t-button variant="outline" :loading="loading" @click="reload">刷新</t-button>
-        <t-button theme="primary" variant="outline" :disabled="!store.hasUnread" @click="markAll">全部已读</t-button>
+        <t-button variant="outline" :loading="loading" @click="reload">{{ $t('刷新') }}</t-button>
+        <t-button theme="primary" variant="outline" :disabled="!store.hasUnread" @click="markAll">{{ $t('全部已读') }}</t-button>
       </t-space>
     </div>
 
@@ -22,18 +22,18 @@
     <t-alert v-if="tip" theme="success" :message="tip" class="page-alert" />
 
     <t-tabs v-model="tab" @change="onTabChange">
-      <t-tab-panel value="list" label="消息列表">
+      <t-tab-panel value="list" :label="$t('消息列表')">
         <t-card :bordered="true">
           <div class="filter-bar">
-            <t-input v-model="query.key" placeholder="关键字" clearable class="filter-input" @enter="loadList" />
-            <t-select v-model="query.category" clearable placeholder="分类" class="filter-select">
+            <t-input v-model="query.key" :placeholder="$t('关键字')" clearable class="filter-input" @enter="loadList" />
+            <t-select v-model="query.category" clearable :placeholder="$t('分类')" class="filter-select">
               <t-option v-for="category in categories" :key="category" :value="category" :label="category" />
             </t-select>
-            <t-select v-model="query.read" clearable placeholder="已读状态" class="filter-select">
-              <t-option :value="true" label="已读" />
-              <t-option :value="false" label="未读" />
+            <t-select v-model="query.read" clearable :placeholder="$t('已读状态')" class="filter-select">
+              <t-option :value="true" :label="$t('已读')" />
+              <t-option :value="false" :label="$t('未读')" />
             </t-select>
-            <t-button theme="primary" :loading="loading" @click="loadList">查询</t-button>
+            <t-button theme="primary" :loading="loading" @click="loadList">{{ $t('查询') }}</t-button>
           </div>
 
           <div class="cube-table-scroll">
@@ -55,54 +55,54 @@
             </template>
             <template #operations="{ row }">
               <t-space size="4px">
-                <t-link theme="primary" @click="openDetail(row)">查看</t-link>
-                <t-link v-if="!row.read" theme="primary" @click="markRead(row)">已读</t-link>
-                <t-link theme="primary" @click="openHandle(row)">处理</t-link>
-                <t-link theme="danger" @click="remove(row)">删除</t-link>
+                <t-link theme="primary" @click="openDetail(row)">{{ $t('查看') }}</t-link>
+                <t-link v-if="!row.read" theme="primary" @click="markRead(row)">{{ $t('已读') }}</t-link>
+                <t-link theme="primary" @click="openHandle(row)">{{ $t('处理') }}</t-link>
+                <t-link theme="danger" @click="remove(row)">{{ $t('删除') }}</t-link>
               </t-space>
             </template>
-            <template #empty><t-empty description="暂无消息" /></template>
+            <template #empty><t-empty :description="$t('暂无消息')" /></template>
           </t-table>
           </div>
         </t-card>
       </t-tab-panel>
 
-      <t-tab-panel value="preferences" label="通知偏好">
+      <t-tab-panel value="preferences" :label="$t('通知偏好')">
         <t-card :bordered="true">
-          <t-alert theme="info" message="按分类选择接收渠道；站内信 InApp 始终可用，外部渠道需管理员配置。" class="page-alert" />
+          <t-alert theme="info" :message="$t('按分类选择接收渠道；站内信 InApp 始终可用，外部渠道需管理员配置。')" class="page-alert" />
           <div class="pref-bar">
-            <t-input v-model="newCategory" placeholder="新增分类，如 Task" clearable class="filter-input" />
-            <t-button variant="outline" @click="addCategory">添加分类</t-button>
+            <t-input v-model="newCategory" :placeholder="$t('新增分类，如 Task')" clearable class="filter-input" />
+            <t-button variant="outline" @click="addCategory">{{ $t('添加分类') }}</t-button>
           </div>
           <div v-for="item in preferences" :key="item.category" class="pref-row">
             <span class="pref-name">{{ item.category }}</span>
             <t-checkbox-group v-model="item.channels" class="pref-channels">
               <t-checkbox v-for="channel in CHANNELS" :key="channel" :value="channel">{{ channel }}</t-checkbox>
             </t-checkbox-group>
-            <t-button size="small" theme="primary" variant="outline" @click="savePreference(item)">保存</t-button>
+            <t-button size="small" theme="primary" variant="outline" @click="savePreference(item)">{{ $t('保存') }}</t-button>
           </div>
-          <t-empty v-if="!preferences.length" description="暂无偏好配置" />
+          <t-empty v-if="!preferences.length" :description="$t('暂无偏好配置')" />
         </t-card>
       </t-tab-panel>
 
-      <t-tab-panel value="devices" label="移动端设备">
+      <t-tab-panel value="devices" :label="$t('移动端设备')">
         <t-card :bordered="true">
-          <t-alert theme="info" message="登记推送 token 后，AppPush 渠道可向该设备推送；注销后停止推送。" class="page-alert" />
+          <t-alert theme="info" :message="$t('登记推送 token 后，AppPush 渠道可向该设备推送；注销后停止推送。')" class="page-alert" />
           <div class="device-form">
-            <t-input v-model="deviceForm.token" placeholder="设备推送 token" clearable class="device-input" />
+            <t-input v-model="deviceForm.token" :placeholder="$t('设备推送 token')" clearable class="device-input" />
             <t-select v-model="deviceForm.platform" class="filter-select">
               <t-option value="Web" label="Web" />
               <t-option value="Android" label="Android" />
               <t-option value="iOS" label="iOS" />
             </t-select>
-            <t-button theme="primary" :loading="deviceSaving" @click="registerDevice">登记设备</t-button>
+            <t-button theme="primary" :loading="deviceSaving" @click="registerDevice">{{ $t('登记设备') }}</t-button>
           </div>
           <div class="cube-table-scroll">
             <t-table :data="devices" :columns="deviceColumns" row-key="token" bordered>
               <template #operations="{ row }">
-                <t-link theme="danger" @click="unregisterDevice(row.token)">注销</t-link>
+                <t-link theme="danger" @click="unregisterDevice(row.token)">{{ $t('注销') }}</t-link>
               </template>
-              <template #empty><t-empty description="暂无已登记设备" /></template>
+              <template #empty><t-empty :description="$t('暂无已登记设备')" /></template>
             </t-table>
           </div>
         </t-card>
@@ -110,36 +110,37 @@
     </t-tabs>
 
     <!-- 详情 -->
-    <t-dialog v-model:visible="detail.visible" header="消息详情" width="560px" :footer="false">
+    <t-dialog v-model:visible="detail.visible" :header="$t('消息详情')" width="560px" :footer="false">
       <t-descriptions :column="1" bordered size="small">
-        <t-descriptions-item label="标题">{{ detail.item?.title || '-' }}</t-descriptions-item>
-        <t-descriptions-item label="分类">{{ detail.item?.category || '-' }}</t-descriptions-item>
-        <t-descriptions-item label="级别">{{ detail.item?.level || '-' }}</t-descriptions-item>
-        <t-descriptions-item label="时间">{{ detail.item?.createTime || '-' }}</t-descriptions-item>
-        <t-descriptions-item label="内容">
+        <t-descriptions-item :label="$t('标题')">{{ detail.item?.title || '-' }}</t-descriptions-item>
+        <t-descriptions-item :label="$t('分类')">{{ detail.item?.category || '-' }}</t-descriptions-item>
+        <t-descriptions-item :label="$t('级别')">{{ detail.item?.level || '-' }}</t-descriptions-item>
+        <t-descriptions-item :label="$t('时间')">{{ detail.item?.createTime || '-' }}</t-descriptions-item>
+        <t-descriptions-item :label="$t('内容')">
           <div class="detail-content">{{ detail.item?.content || '-' }}</div>
         </t-descriptions-item>
       </t-descriptions>
       <div class="dialog-actions">
-        <t-button v-if="detail.item?.link" theme="primary" @click="openLink(detail.item.link)">打开链接</t-button>
-        <t-button variant="outline" @click="detail.visible = false">关闭</t-button>
+        <t-button v-if="detail.item?.link" theme="primary" @click="openLink(detail.item.link)">{{ $t('打开链接') }}</t-button>
+        <t-button variant="outline" @click="detail.visible = false">{{ $t('关闭') }}</t-button>
       </div>
     </t-dialog>
 
     <!-- 处理 -->
-    <t-dialog v-model:visible="handleDialog.visible" header="处理通知" width="460px" :footer="false">
+    <t-dialog v-model:visible="handleDialog.visible" :header="$t('处理通知')" width="460px" :footer="false">
       <t-alert v-if="handleDialog.error" theme="error" :message="handleDialog.error" class="page-alert" />
       <p class="handle-title">{{ handleDialog.item?.title }}</p>
-      <t-input v-model="handleDialog.result" placeholder="处理结果（可选）" clearable />
+      <t-input v-model="handleDialog.result" :placeholder="$t('处理结果（可选）')" clearable />
       <div class="dialog-actions">
-        <t-button variant="outline" @click="handleDialog.visible = false">取消</t-button>
-        <t-button theme="primary" :loading="handleDialog.saving" @click="submitHandle">提交处理</t-button>
+        <t-button variant="outline" @click="handleDialog.visible = false">{{ $t('取消') }}</t-button>
+        <t-button theme="primary" :loading="handleDialog.saving" @click="submitHandle">{{ $t('提交处理') }}</t-button>
       </div>
     </t-dialog>
   </div>
 </template>
 
 <script setup lang="ts">
+import { translate as $t } from '@/utils/i18n';
 import { computed, onMounted, reactive, ref } from 'vue';
 import { MessagePlugin } from 'tdesign-vue-next';
 import { useRouter } from 'vue-router';
@@ -214,7 +215,7 @@ function onPageChange(pageInfo: { current: number; pageSize: number }) {
 async function markRead(item: NotificationItem) {
   try {
     await store.markRead(item);
-    MessagePlugin.success('已标记为已读');
+    MessagePlugin.success($t('已标记为已读'));
     await loadList();
   } catch (ex) {
     MessagePlugin.error(ex instanceof Error ? ex.message : '操作失败');
@@ -235,7 +236,7 @@ async function remove(item: NotificationItem) {
   if (!window.confirm(`确认删除消息「${item.title || item.id}」？`)) return;
   try {
     await store.remove(item);
-    MessagePlugin.success('已删除');
+    MessagePlugin.success($t('已删除'));
     await loadList();
   } catch (ex) {
     MessagePlugin.error(ex instanceof Error ? ex.message : '删除失败');
@@ -348,7 +349,7 @@ function saveDevices() {
 async function registerDevice() {
   const token = deviceForm.token.trim();
   if (!token) {
-    MessagePlugin.warning('请输入设备 token');
+    MessagePlugin.warning($t('请输入设备 token'));
     return;
   }
   deviceSaving.value = true;
@@ -359,7 +360,7 @@ async function registerDevice() {
       saveDevices();
     }
     deviceForm.token = '';
-    MessagePlugin.success('设备已登记');
+    MessagePlugin.success($t('设备已登记'));
   } catch (ex) {
     MessagePlugin.error(ex instanceof Error ? ex.message : '登记失败');
   } finally {
@@ -368,12 +369,12 @@ async function registerDevice() {
 }
 
 async function unregisterDevice(token: string) {
-  if (!window.confirm('确认注销该设备？注销后停止推送。')) return;
+  if (!window.confirm($t('确认注销该设备？注销后停止推送。'))) return;
   try {
     await store.unregisterDevice(token);
     devices.value = devices.value.filter((item) => item.token !== token);
     saveDevices();
-    MessagePlugin.success('设备已注销');
+    MessagePlugin.success($t('设备已注销'));
   } catch (ex) {
     MessagePlugin.error(ex instanceof Error ? ex.message : '注销失败');
   }

@@ -4,7 +4,7 @@
 <template>
   <t-dialog
     v-model:visible="visible"
-    header="搜索菜单"
+    :header="$t('搜索菜单')"
     :footer="false"
     width="520px"
     placement="top"
@@ -13,7 +13,7 @@
     <t-input
       ref="inputRef"
       v-model="keyword"
-      placeholder="输入菜单名称、拼音或首字母"
+      :placeholder="$t('输入菜单名称、拼音或首字母')"
       clearable
       @enter="activateFirst"
     >
@@ -34,7 +34,7 @@
           <span v-if="item.pinYin" class="menu-search-pinyin">{{ item.pinYin }}</span>
         </div>
       </div>
-      <t-empty v-if="!results.length" size="small" description="没有匹配的菜单" />
+      <t-empty v-if="!results.length" size="small" :description="$t('没有匹配的菜单')" />
     </div>
   </t-dialog>
 </template>

@@ -6,18 +6,18 @@
   <div class="user-role-page">
     <div class="page-head">
       <div>
-        <h2>用户角色分配</h2>
-        <p>主角色决定默认权限与显示角色名，角色组叠加权限；数据范围由角色与部门配置决定。</p>
+        <h2>{{ $t('用户角色分配') }}</h2>
+        <p>{{ $t('主角色决定默认权限与显示角色名，角色组叠加权限；数据范围由角色与部门配置决定。') }}</p>
       </div>
       <t-space>
-        <t-input v-model="keyword" placeholder="搜索用户名/昵称" clearable class="search-input" @enter="loadUsers" />
-        <t-button theme="primary" :loading="loading" @click="loadUsers">查询</t-button>
+        <t-input v-model="keyword" :placeholder="$t('搜索用户名/昵称')" clearable class="search-input" @enter="loadUsers" />
+        <t-button theme="primary" :loading="loading" @click="loadUsers">{{ $t('查询') }}</t-button>
       </t-space>
     </div>
 
     <t-alert v-if="error" theme="error" :message="error" class="page-alert">
       <template #operation>
-        <t-button size="small" variant="outline" @click="loadUsers">重试</t-button>
+        <t-button size="small" variant="outline" @click="loadUsers">{{ $t('重试') }}</t-button>
       </template>
     </t-alert>
     <t-alert v-if="savedTip" theme="success" :message="savedTip" class="page-alert" />
@@ -35,7 +35,7 @@
         >
         <template #roleName="{ row }">
           <t-tag v-if="row.roleName" size="small" variant="light">{{ row.roleName }}</t-tag>
-          <span v-else class="muted">未分配</span>
+          <span v-else class="muted">{{ $t('未分配') }}</span>
         </template>
         <template #roleIds="{ row }">
           <span class="muted">{{ row.roleNames || row.roleIds || '-' }}</span>
@@ -46,42 +46,43 @@
           </t-tag>
         </template>
         <template #operations="{ row }">
-          <t-link theme="primary" @click="openAssign(row)">分配角色</t-link>
+          <t-link theme="primary" @click="openAssign(row)">{{ $t('分配角色') }}</t-link>
         </template>
         <template #empty>
-          <t-empty description="没有匹配的用户" />
+          <t-empty :description="$t('没有匹配的用户')" />
         </template>
       </t-table>
       </div>
     </t-card>
 
-    <t-dialog v-model:visible="assign.visible" header="分配角色" width="520px" :footer="false" :close-on-overlay-click="false">
+    <t-dialog v-model:visible="assign.visible" :header="$t('分配角色')" width="520px" :footer="false" :close-on-overlay-click="false">
       <t-alert v-if="assign.error" theme="error" :message="assign.error" class="page-alert" />
       <t-descriptions :column="1" bordered size="small" class="assign-user">
-        <t-descriptions-item label="用户">{{ assign.userName }}</t-descriptions-item>
+        <t-descriptions-item :label="$t('用户')">{{ assign.userName }}</t-descriptions-item>
       </t-descriptions>
       <t-form label-align="top" class="assign-form">
-        <t-form-item label="主角色">
-          <t-select v-model="assign.roleId" clearable filterable placeholder="选择主角色">
+        <t-form-item :label="$t('主角色')">
+          <t-select v-model="assign.roleId" clearable filterable :placeholder="$t('选择主角色')">
             <t-option v-for="role in roles" :key="role.id" :value="role.id" :label="role.name" />
           </t-select>
         </t-form-item>
-        <t-form-item label="角色组">
-          <t-select v-model="assign.roleIds" multiple filterable clearable placeholder="可叠加多个角色">
+        <t-form-item :label="$t('角色组')">
+          <t-select v-model="assign.roleIds" multiple filterable clearable :placeholder="$t('可叠加多个角色')">
             <t-option v-for="role in roles" :key="role.id" :value="role.id" :label="role.name" />
           </t-select>
         </t-form-item>
       </t-form>
-      <t-alert theme="info" message="保存后需用户重新登录或等待权限缓存刷新才会生效。" />
+      <t-alert theme="info" :message="$t('保存后需用户重新登录或等待权限缓存刷新才会生效。')" />
       <div class="dialog-actions">
-        <t-button variant="outline" @click="assign.visible = false">取消</t-button>
-        <t-button theme="primary" :loading="assign.saving" @click="saveAssign">保存</t-button>
+        <t-button variant="outline" @click="assign.visible = false">{{ $t('取消') }}</t-button>
+        <t-button theme="primary" :loading="assign.saving" @click="saveAssign">{{ $t('保存') }}</t-button>
       </div>
     </t-dialog>
   </div>
 </template>
 
 <script setup lang="ts">
+import { translate as $t } from '@/utils/i18n';
 import { onMounted, reactive, ref } from 'vue';
 import { MessagePlugin } from 'tdesign-vue-next';
 import { api } from '@/api';
@@ -207,7 +208,7 @@ async function saveAssign() {
     }
     assign.visible = false;
     savedTip.value = `已更新用户 ${assign.userName} 的角色`;
-    MessagePlugin.success('角色已保存');
+    MessagePlugin.success($t('角色已保存'));
     await loadUsers();
   } catch (ex) {
     assign.error = ex instanceof Error ? ex.message : '保存失败';

@@ -8,7 +8,7 @@
 <template>
   <div v-if="enabled" class="ai-assistant" :class="{ 'panel-open': visible }" :style="aiStyle">
     <!-- 悬浮球 -->
-    <div class="ai-fab" title="AI 助手" @click="visible = !visible">
+    <div class="ai-fab" :title="$t('AI 助手')" @click="visible = !visible">
       <svg viewBox="0 0 24 24" width="26" height="26" aria-hidden="true">
         <g fill="#2ecc71">
           <circle cx="12" cy="7" r="4.6" />
@@ -34,7 +34,7 @@
               </g>
               <circle cx="12" cy="12" r="2.6" fill="rgba(0, 0, 0, 0.25)" />
             </svg>
-            AI 助手
+            {{ $t('AI 助手') }}
           </span>
           <div class="ai-actions">
             <t-button theme="default" variant="text" size="small" class="ai-header-btn" :title="maximized ? '还原' : '最大化'" @click="toggleMaximize">
@@ -43,10 +43,10 @@
                 <fullscreen-icon v-else />
               </template>
             </t-button>
-            <t-button theme="default" variant="text" size="small" class="ai-header-btn" title="清空会话" @click="clear">
+            <t-button theme="default" variant="text" size="small" class="ai-header-btn" :title="$t('清空会话')" @click="clear">
               <template #icon><delete-icon /></template>
             </t-button>
-            <t-button theme="default" variant="text" size="small" class="ai-header-btn" title="收起" @click="visible = false">
+            <t-button theme="default" variant="text" size="small" class="ai-header-btn" :title="$t('收起')" @click="visible = false">
               <template #icon><close-icon /></template>
             </t-button>
           </div>
@@ -55,7 +55,7 @@
         <div ref="msgBox" class="ai-messages">
           <!-- 欢迎语 + 快捷指令 -->
           <div v-if="messages.length === 0" class="ai-welcome">
-            <p>我是魔方 AI 助手 👋 可以分析当前数据、填写表单、检查系统状态。试试下面的快捷指令，或直接提问。</p>
+            <p>{{ $t('我是魔方 AI 助手 👋 可以分析当前数据、填写表单、检查系统状态。试试下面的快捷指令，或直接提问。') }}</p>
             <div class="ai-quick">
               <t-button v-for="item in quickActions" :key="item.prompt" size="small" variant="outline" @click="quick(item.prompt)">
                 {{ item.label }}
@@ -81,15 +81,15 @@
             class="ai-tool"
             :class="{ 'ai-tool-done': card.status === 'done', 'ai-tool-error': card.status === 'error' }"
           >
-            <template v-if="card.status === 'start'">🔧 正在调用 <b>{{ card.name }}</b>...</template>
-            <template v-else-if="card.status === 'done'">✅ <b>{{ card.name }}</b> 完成</template>
-            <template v-else>❌ <b>{{ card.name }}</b> 失败</template>
+            <template v-if="card.status === 'start'">{{ $t('🔧 正在调用') }} <b>{{ card.name }}</b>...</template>
+            <template v-else-if="card.status === 'done'">✅ <b>{{ card.name }}</b> {{ $t('完成') }}</template>
+            <template v-else>❌ <b>{{ card.name }}</b> {{ $t('失败') }}</template>
           </div>
         </div>
 
         <div class="ai-panel-footer">
-          <label class="ai-think" title="深度推理更准确，但耗时更长">
-            <t-checkbox v-model="think">深度</t-checkbox>
+          <label class="ai-think" :title="$t('深度推理更准确，但耗时更长')">
+            <t-checkbox v-model="think">{{ $t('深度') }}</t-checkbox>
           </label>
           <t-textarea
             v-model="input"
@@ -99,7 +99,7 @@
             :disabled="streaming"
             @keydown.enter.exact.prevent="send"
           />
-          <t-button theme="primary" shape="circle" title="发送" :loading="streaming" @click="send">
+          <t-button theme="primary" shape="circle" :title="$t('发送')" :loading="streaming" @click="send">
             <template #icon><send-icon /></template>
           </t-button>
         </div>
@@ -112,6 +112,7 @@
 import { computed, nextTick, ref, watch } from 'vue';
 import { useRoute } from 'vue-router';
 import { MessagePlugin } from 'tdesign-vue-next';
+import { translate as $t } from '@/utils/i18n';
 import { CloseIcon, DeleteIcon, FullscreenExitIcon, FullscreenIcon, SendIcon } from 'tdesign-icons-vue-next';
 import { useAppStore } from '@/stores/app';
 import { api } from '@/api';
@@ -383,7 +384,7 @@ async function send() {
         } else if (json.type === 'run_js') {
           handleRunJs(json);
         } else if (json.type === 'error') {
-          assistant.html = `<span style="color:#c62828">⚠️ ${String(json.message || 'AI 调用失败')}</span>`;
+          assistant.html = `<span style="color:#c62828">⚠️ ${String(json.message || $t('AI 调用失败'))}</span>`;
           scrollBottom();
         }
         // message_start / message_done / thinking_delta / heartbeat 无需处理
@@ -391,8 +392,8 @@ async function send() {
     }
   } catch (err) {
     assistant.html = `<span style="color:#c62828">⚠️ ${
-      err instanceof Error ? err.message : '请求失败'
-    }</span><br><small>请确认 AI 服务已启用（系统设置中开启 AISwitch）</small>`;
+      err instanceof Error ? err.message : $t('请求失败')
+    }</span><br><small>${$t('请确认 AI 服务已启用（系统设置中开启 AISwitch）')}</small>`;
   } finally {
     // 标记遗留“正在调用”的工具卡片为中断
     for (const card of toolCards.value) {

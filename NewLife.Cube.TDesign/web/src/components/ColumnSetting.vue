@@ -2,13 +2,13 @@
   <t-popup trigger="click" placement="bottom-left" :show-arrow="false" @visible-change="onVisibleChange">
     <t-button variant="outline">
       <template #icon><setting-icon /></template>
-      列设置
+      {{ $t('列设置') }}
     </t-button>
     <template #content>
       <div class="column-setting">
         <div class="column-header">
-          <span>显示列与顺序</span>
-          <t-link theme="primary" @click="reset">恢复默认</t-link>
+          <span>{{ $t('显示列与顺序') }}</span>
+          <t-link theme="primary" @click="reset">{{ $t('恢复默认') }}</t-link>
         </div>
         <div class="column-list">
           <div v-for="(item, index) in orderedFields" :key="item.name" class="column-row">
@@ -22,14 +22,14 @@
                 class="fixed-select"
                 @change="(v: any) => setFixed(item.name, v)"
               >
-                <t-option value="" label="不固定" />
-                <t-option value="left" label="左固定" />
-                <t-option value="right" label="右固定" />
+                <t-option value="" :label="$t('不固定')" />
+                <t-option value="left" :label="$t('左固定')" />
+                <t-option value="right" :label="$t('右固定')" />
               </t-select>
-              <t-button size="small" variant="text" :disabled="index === 0" aria-label="上移" @click="move(index, -1)">
+              <t-button size="small" variant="text" :disabled="index === 0" :aria-label="$t('上移')" @click="move(index, -1)">
                 <template #icon><chevron-up-icon /></template>
               </t-button>
-              <t-button size="small" variant="text" :disabled="index === orderedFields.length - 1" aria-label="下移" @click="move(index, 1)">
+              <t-button size="small" variant="text" :disabled="index === orderedFields.length - 1" :aria-label="$t('下移')" @click="move(index, 1)">
                 <template #icon><chevron-down-icon /></template>
               </t-button>
             </t-space>

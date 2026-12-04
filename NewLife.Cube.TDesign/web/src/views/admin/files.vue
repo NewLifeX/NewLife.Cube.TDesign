@@ -6,26 +6,26 @@
   <div class="file-page">
     <div class="page-head">
       <div>
-        <h2>文件管理</h2>
-        <p>站点根目录下的文件浏览与维护。关闭 EnableFileManager 时后端返回 403，本页给出说明。</p>
+        <h2>{{ $t('文件管理') }}</h2>
+        <p>{{ $t('站点根目录下的文件浏览与维护。关闭 EnableFileManager 时后端返回 403，本页给出说明。') }}</p>
       </div>
       <t-space>
         <t-button theme="primary" :loading="uploading" @click="chooseUpload">
           <template #icon><upload-icon /></template>
-          上传
+          {{ $t('上传') }}
         </t-button>
         <t-button variant="outline" @click="openMkdir">
           <template #icon><folder-add-icon /></template>
-          新建文件夹
+          {{ $t('新建文件夹') }}
         </t-button>
-        <t-button variant="outline" :loading="loading" @click="load()">刷新</t-button>
+        <t-button variant="outline" :loading="loading" @click="load()">{{ $t('刷新') }}</t-button>
         <input ref="uploadInput" type="file" class="hidden-input" @change="onUploadFile" />
       </t-space>
     </div>
 
     <t-alert v-if="error" theme="error" :message="error" class="page-alert">
       <template #operation>
-        <t-button size="small" variant="outline" @click="load()">重试</t-button>
+        <t-button size="small" variant="outline" @click="load()">{{ $t('重试') }}</t-button>
       </template>
     </t-alert>
     <t-alert v-if="tip" theme="success" :message="tip" class="page-alert" />
@@ -33,7 +33,7 @@
     <t-card :bordered="true">
       <div class="file-toolbar">
         <div class="path-line">
-          <t-link theme="primary" @click="load('')">根目录</t-link>
+          <t-link theme="primary" @click="load('')">{{ $t('根目录') }}</t-link>
           <template v-for="(part, index) in pathParts" :key="index">
             <span class="path-sep">/</span>
             <t-link @click="load(pathParts.slice(0, index + 1).join('/'))">{{ part }}</t-link>
@@ -41,18 +41,18 @@
         </div>
         <t-space>
           <t-select v-model="sort" size="small" class="sort-select" @change="load()">
-            <t-option value="name" label="按名称" />
-            <t-option value="size" label="按大小" />
-            <t-option value="lastwrite" label="按时间" />
+            <t-option value="name" :label="$t('按名称')" />
+            <t-option value="size" :label="$t('按大小')" />
+            <t-option value="lastwrite" :label="$t('按时间')" />
           </t-select>
-          <t-button size="small" variant="outline" :disabled="!clipboardName" @click="paste('copy')">粘贴复制</t-button>
-          <t-button size="small" variant="outline" :disabled="!clipboardName" @click="paste('move')">粘贴移动</t-button>
-          <t-button size="small" variant="text" :disabled="!clipboardName" @click="clearClipboard">清空剪切板</t-button>
+          <t-button size="small" variant="outline" :disabled="!clipboardName" @click="paste('copy')">{{ $t('粘贴复制') }}</t-button>
+          <t-button size="small" variant="outline" :disabled="!clipboardName" @click="paste('move')">{{ $t('粘贴移动') }}</t-button>
+          <t-button size="small" variant="text" :disabled="!clipboardName" @click="clearClipboard">{{ $t('清空剪切板') }}</t-button>
         </t-space>
       </div>
 
       <div v-if="clipboardName" class="clipboard-tip">
-        剪切板：{{ clipboardName }}（复制到目标目录后点击「粘贴复制」；移动则点击「粘贴移动」）
+        {{ $t('剪切板：') }}{{ clipboardName }}{{ $t('（复制到目标目录后点击「粘贴复制」；移动则点击「粘贴移动」）') }}
       </div>
 
       <t-table
@@ -80,21 +80,21 @@
         <template #type="{ row }">{{ row.Directory || row.directory ? '目录' : '文件' }}</template>
         <template #operations="{ row }">
           <t-space size="4px">
-            <t-link v-if="!(row.Directory || row.directory)" theme="primary" @click="download(row)">下载</t-link>
-            <t-link theme="primary" @click="compress(row)">压缩</t-link>
-            <t-link theme="primary" @click="decompress(row)">解压</t-link>
-            <t-link theme="primary" @click="copy(row)">复制</t-link>
-            <t-link theme="primary" @click="openRename(row)">重命名</t-link>
-            <t-link theme="danger" @click="confirmDelete(row)">删除</t-link>
+            <t-link v-if="!(row.Directory || row.directory)" theme="primary" @click="download(row)">{{ $t('下载') }}</t-link>
+            <t-link theme="primary" @click="compress(row)">{{ $t('压缩') }}</t-link>
+            <t-link theme="primary" @click="decompress(row)">{{ $t('解压') }}</t-link>
+            <t-link theme="primary" @click="copy(row)">{{ $t('复制') }}</t-link>
+            <t-link theme="primary" @click="openRename(row)">{{ $t('重命名') }}</t-link>
+            <t-link theme="danger" @click="confirmDelete(row)">{{ $t('删除') }}</t-link>
           </t-space>
         </template>
         <template #empty>
-          <t-empty description="目录为空" />
+          <t-empty :description="$t('目录为空')" />
         </template>
       </t-table>
     </t-card>
 
-    <t-card v-if="distribution.length" title="存储分布（当前目录）" :bordered="true" class="dist-card">
+    <t-card v-if="distribution.length" :title="$t('存储分布（当前目录）')" :bordered="true" class="dist-card">
       <div v-for="item in distribution" :key="item.type" class="dist-row">
         <span class="dist-name">{{ item.type }}</span>
         <t-progress :percentage="item.percent" :label="false" class="dist-bar" />
@@ -102,27 +102,28 @@
       </div>
     </t-card>
 
-    <t-dialog v-model:visible="rename.visible" header="重命名" width="420px" :footer="false">
+    <t-dialog v-model:visible="rename.visible" :header="$t('重命名')" width="420px" :footer="false">
       <t-alert v-if="rename.error" theme="error" :message="rename.error" class="page-alert" />
-      <t-input v-model="rename.name" placeholder="新名称（含扩展名）" clearable />
+      <t-input v-model="rename.name" :placeholder="$t('新名称（含扩展名）')" clearable />
       <div class="dialog-actions">
-        <t-button variant="outline" @click="rename.visible = false">取消</t-button>
-        <t-button theme="primary" :loading="rename.saving" @click="doRename">保存</t-button>
+        <t-button variant="outline" @click="rename.visible = false">{{ $t('取消') }}</t-button>
+        <t-button theme="primary" :loading="rename.saving" @click="doRename">{{ $t('保存') }}</t-button>
       </div>
     </t-dialog>
 
-    <t-dialog v-model:visible="mkdir.visible" header="新建文件夹" width="420px" :footer="false">
+    <t-dialog v-model:visible="mkdir.visible" :header="$t('新建文件夹')" width="420px" :footer="false">
       <t-alert v-if="mkdir.error" theme="error" :message="mkdir.error" class="page-alert" />
-      <t-input v-model="mkdir.name" placeholder="文件夹名称" clearable @enter="doMkdir" />
+      <t-input v-model="mkdir.name" :placeholder="$t('文件夹名称')" clearable @enter="doMkdir" />
       <div class="dialog-actions">
-        <t-button variant="outline" @click="mkdir.visible = false">取消</t-button>
-        <t-button theme="primary" :loading="mkdir.saving" @click="doMkdir">创建</t-button>
+        <t-button variant="outline" @click="mkdir.visible = false">{{ $t('取消') }}</t-button>
+        <t-button theme="primary" :loading="mkdir.saving" @click="doMkdir">{{ $t('创建') }}</t-button>
       </div>
     </t-dialog>
   </div>
 </template>
 
 <script setup lang="ts">
+import { translate as $t } from '@/utils/i18n';
 import { computed, onMounted, reactive, ref } from 'vue';
 import { DialogPlugin, MessagePlugin } from 'tdesign-vue-next';
 import { FileIcon, FolderAddIcon, FolderIcon, UploadIcon } from 'tdesign-icons-vue-next';
@@ -274,7 +275,7 @@ async function onUploadFile(event: Event) {
     form.append('file', file);
     await api.client.request({ url: '/api/Admin/File/Upload', method: 'POST', data: form, headers: { 'Content-Type': 'multipart/form-data' } });
     tip.value = `已上传 ${file.name}`;
-    MessagePlugin.success('上传成功');
+    MessagePlugin.success($t('上传成功'));
     await load();
   } catch (ex) {
     error.value = ex instanceof Error ? ex.message : '上传失败';
@@ -294,7 +295,7 @@ async function download(row: FileRow) {
     });
     const blob = response instanceof Blob ? response : ((response as unknown as { data?: Blob }).data ?? null);
     if (!blob) {
-      MessagePlugin.error('下载失败：未收到文件流');
+      MessagePlugin.error($t('下载失败：未收到文件流'));
       return;
     }
     const url = window.URL.createObjectURL(blob);
@@ -409,7 +410,7 @@ async function doMkdir() {
   try {
     await submitForm('Mkdir', currentPath.value, nextName);
     mkdir.visible = false;
-    MessagePlugin.success('文件夹已创建');
+    MessagePlugin.success($t('文件夹已创建'));
     await load();
   } catch (ex) {
     mkdir.error = ex instanceof Error ? ex.message : '创建失败';
@@ -440,7 +441,7 @@ async function doRename() {
   try {
     await submitForm('Rename', rowPath(row), nextName);
     rename.visible = false;
-    MessagePlugin.success('重命名完成');
+    MessagePlugin.success($t('重命名完成'));
     await load();
   } catch (ex) {
     rename.error = ex instanceof Error ? ex.message : '重命名失败';

@@ -10,6 +10,7 @@
  * 多选值提交为逗号串，与后端 `roleId=1,2` 的解析口径一致。
  */
 import type { DataField } from '@newlifex/cube';
+import { translate } from '@/utils/i18n';
 
 /** 是否关键字字段 */
 export function isKeywordField(field: DataField): boolean {
@@ -119,11 +120,11 @@ export function buildSearchParams(fields: DataField[], form: Record<string, unkn
 
 /** 关键字输入占位符 */
 export function searchPlaceholder(field: DataField): string {
-  if (isKeywordField(field)) return '请输入关键字';
-  const label = field.displayName || field.name;
-  if (isBooleanSearchField(field) || hasOptions(field)) return `请选择${label}`;
-  if (isRangeField(field)) return `请选择${label}`;
-  return `请输入${label}`;
+  if (isKeywordField(field)) return translate('请输入关键字');
+  const label = translate(field.displayName || field.name);
+  if (isBooleanSearchField(field) || hasOptions(field)) return translate('请选择{0}', label);
+  if (isRangeField(field)) return translate('请选择{0}', label);
+  return translate('请输入{0}', label);
 }
 
 /** 是否有任何搜索条件 */

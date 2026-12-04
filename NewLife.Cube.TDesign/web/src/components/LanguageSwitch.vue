@@ -10,7 +10,8 @@
 import { computed, onMounted, watch } from 'vue';
 import { TranslateIcon } from 'tdesign-icons-vue-next';
 import { useAppStore } from '@/stores/app';
-import { applyHtmlLanguage, loadLanguage, saveLanguage } from '@/utils/language';
+import { applyHtmlLanguage, loadLanguage } from '@/utils/language';
+import { setLocale } from '@/utils/i18n';
 
 const appStore = useAppStore();
 
@@ -45,7 +46,7 @@ const dropdownOptions = computed(() => [
 
 function onSelect(data: { value?: string | number }) {
   const next = String(data.value ?? '');
-  saveLanguage(next === '__auto__' ? '' : next);
+  setLocale(next === '__auto__' ? '' : next);
   // 菜单、元数据与运行时消息均由服务端按请求语言返回，刷新以重新拉取
   window.location.reload();
 }

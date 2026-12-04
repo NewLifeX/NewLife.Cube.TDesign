@@ -4,23 +4,23 @@
       <aside class="login-hero">
         <div class="hero-brand">
           <img v-if="logoSrc" :src="logoSrc" class="hero-logo" alt="" />
-          <span v-else class="hero-logo-fallback">魔</span>
+          <span v-else class="hero-logo-fallback">{{ $t('魔') }}</span>
           <div class="hero-brand-text">
-            <strong>魔方管理平台</strong>
-            <span>NewLife Cube · TDesign 皮肤</span>
+            <strong>{{ $t('魔方管理平台') }}</strong>
+            <span>{{ $t('NewLife Cube · TDesign 皮肤') }}</span>
           </div>
         </div>
-        <h1 class="hero-title"><span class="hero-accent">一套账号，</span><br />管理所有业务</h1>
-        <p class="hero-desc">统一角色、菜单与权限位三层校验；多租户隔离、全链路审计与 11 语词表随登录生效。</p>
+        <h1 class="hero-title"><span class="hero-accent">{{ $t('一套账号，') }}</span><br />{{ $t('管理所有业务') }}</h1>
+        <p class="hero-desc">{{ $t('统一角色、菜单与权限位三层校验；多租户隔离、全链路审计与 11 语词表随登录生效。') }}</p>
         <ul class="hero-points">
-          <li><i class="hero-check">✓</i>角色 + 菜单 + 权限位三层校验，按钮按权限渲染</li>
-          <li><i class="hero-check">✓</i>多租户切换：一个账号可进入多个租户与系统管理后台</li>
-          <li><i class="hero-check">✓</i>界面文案走 11 语词表，字段与校验由后端按语言下发</li>
-          <li><i class="hero-check">✓</i>AI 助手与系统诊断：工作台一键触发，SSE 流式返回报告</li>
+          <li><i class="hero-check">✓</i>{{ $t('角色 + 菜单 + 权限位三层校验，按钮按权限渲染') }}</li>
+          <li><i class="hero-check">✓</i>{{ $t('多租户切换：一个账号可进入多个租户与系统管理后台') }}</li>
+          <li><i class="hero-check">✓</i>{{ $t('界面文案走 11 语词表，字段与校验由后端按语言下发') }}</li>
+          <li><i class="hero-check">✓</i>{{ $t('AI 助手与系统诊断：工作台一键触发，SSE 流式返回报告') }}</li>
         </ul>
         <div class="hero-foot">
           <span v-if="siteConfig?.version">v{{ siteConfig.version }}</span>
-          <span>© 2002-{{ new Date().getFullYear() }} 新生命团队</span>
+          <span>© 2002-{{ new Date().getFullYear() }} {{ $t('新生命团队') }}</span>
           <span class="hero-foot-note">{{ hostHint }}</span>
         </div>
       </aside>
@@ -32,66 +32,66 @@
     <t-card class="login-card" :bordered="false">
       <div class="login-header">
         <img v-if="logoSrc" :src="logoSrc" class="login-logo" alt="" />
-        <h2>登录</h2>
-        <p class="login-sub">使用用户名、手机号或邮箱登录</p>
+        <h2>{{ $t('登录') }}</h2>
+        <p class="login-sub">{{ $t('使用用户名、手机号或邮箱登录') }}</p>
         <p v-if="siteConfig?.loginTip" class="login-tip">{{ siteConfig.loginTip }}</p>
       </div>
 
       <t-alert v-if="pendingMessage" theme="warning" class="login-alert" :message="pendingMessage">
         <template #operation>
-          <t-link theme="primary" @click="resendActivation">重新发送</t-link>
+          <t-link theme="primary" @click="resendActivation">{{ $t('重新发送') }}</t-link>
         </template>
       </t-alert>
       <t-alert v-if="errorMessage" theme="error" class="login-alert" :message="errorMessage">
         <template v-if="rateLimitCountdown > 0" #operation>
-          <span class="rate-limit-tip">{{ rateLimitCountdown }} 秒后可重试</span>
+          <span class="rate-limit-tip">{{ rateLimitCountdown }} {{ $t('秒后可重试') }}</span>
         </template>
       </t-alert>
       <t-alert v-if="lockMessage" theme="warning" class="login-alert" :message="lockMessage" />
 
       <t-tabs v-model="activeTab">
         <!-- 密码登录 -->
-        <t-tab-panel v-if="passwordEnabled" value="password" label="密码登录">
+        <t-tab-panel v-if="passwordEnabled" value="password" :label="$t('密码登录')">
           <t-form :label-width="0" style="margin-top: 16px" @submit="handlePasswordLogin">
             <t-form-item>
-              <t-input v-model="form.username" placeholder="请输入用户名" size="large" clearable>
+              <t-input v-model="form.username" :placeholder="$t('请输入用户名')" size="large" clearable>
                 <template #prefix-icon><user-icon /></template>
               </t-input>
             </t-form-item>
             <t-form-item>
-              <t-input v-model="form.password" type="password" placeholder="请输入密码" size="large" clearable>
+              <t-input v-model="form.password" type="password" :placeholder="$t('请输入密码')" size="large" clearable>
                 <template #prefix-icon><lock-on-icon /></template>
               </t-input>
             </t-form-item>
-            <t-form-item v-if="showCaptcha" label="验证码">
+            <t-form-item v-if="showCaptcha" :label="$t('验证码')">
               <div class="captcha-row">
-                <t-input v-model="captchaCode" placeholder="请输入验证码" class="captcha-input" clearable @enter="handlePasswordLogin" />
-                <div class="captcha-image" title="点击刷新" @click="loadCaptcha">
+                <t-input v-model="captchaCode" :placeholder="$t('请输入验证码')" class="captcha-input" clearable @enter="handlePasswordLogin" />
+                <div class="captcha-image" :title="$t('点击刷新')" @click="loadCaptcha">
                   <img v-if="captchaImageSrc" :src="captchaImageSrc" alt="验证码" />
                   <span v-else v-html="captchaSvg"></span>
                 </div>
               </div>
             </t-form-item>
             <t-form-item v-if="enableTenant">
-              <t-input v-model="tenantCode" placeholder="请输入租户编码" size="large" clearable />
+              <t-input v-model="tenantCode" :placeholder="$t('请输入租户编码')" size="large" clearable />
             </t-form-item>
             <t-form-item>
-              <t-checkbox v-model="remember">记住登录状态</t-checkbox>
+              <t-checkbox v-model="remember">{{ $t('记住登录状态') }}</t-checkbox>
             </t-form-item>
             <t-form-item>
-              <t-button theme="primary" type="submit" block size="large" :loading="loading" :disabled="rateLimitCountdown > 0">登录</t-button>
+              <t-button theme="primary" type="submit" block size="large" :loading="loading" :disabled="rateLimitCountdown > 0">{{ $t('登录') }}</t-button>
             </t-form-item>
           </t-form>
         </t-tab-panel>
 
         <!-- 手机验证码登录 -->
-        <t-tab-panel v-if="smsEnabled" value="sms" label="手机验证码">
+        <t-tab-panel v-if="smsEnabled" value="sms" :label="$t('手机验证码')">
           <t-form :label-width="0" style="margin-top: 16px">
             <t-form-item>
-              <t-input v-model="codeForm.username" placeholder="请输入手机号" size="large" clearable />
+              <t-input v-model="codeForm.username" :placeholder="$t('请输入手机号')" size="large" clearable />
             </t-form-item>
             <t-form-item>
-              <t-input v-model="codeForm.code" placeholder="请输入验证码" size="large" clearable>
+              <t-input v-model="codeForm.code" :placeholder="$t('请输入验证码')" size="large" clearable>
                 <template #suffix>
                   <t-button variant="text" :disabled="smsCountdown > 0" @click="sendLoginCode('Sms')">
                     {{ smsCountdown > 0 ? `${smsCountdown}s 后重发` : '获取验证码' }}
@@ -100,19 +100,19 @@
               </t-input>
             </t-form-item>
             <t-form-item>
-              <t-button theme="primary" block size="large" :loading="codeLoading" :disabled="rateLimitCountdown > 0" @click="handleCodeLogin('mobile')">登录</t-button>
+              <t-button theme="primary" block size="large" :loading="codeLoading" :disabled="rateLimitCountdown > 0" @click="handleCodeLogin('mobile')">{{ $t('登录') }}</t-button>
             </t-form-item>
           </t-form>
         </t-tab-panel>
 
         <!-- 邮箱验证码登录 -->
-        <t-tab-panel v-if="mailEnabled" value="email" label="邮箱验证码">
+        <t-tab-panel v-if="mailEnabled" value="email" :label="$t('邮箱验证码')">
           <t-form :label-width="0" style="margin-top: 16px">
             <t-form-item>
-              <t-input v-model="emailForm.username" placeholder="请输入邮箱地址" size="large" clearable />
+              <t-input v-model="emailForm.username" :placeholder="$t('请输入邮箱地址')" size="large" clearable />
             </t-form-item>
             <t-form-item>
-              <t-input v-model="emailForm.code" placeholder="请输入验证码" size="large" clearable>
+              <t-input v-model="emailForm.code" :placeholder="$t('请输入验证码')" size="large" clearable>
                 <template #suffix>
                   <t-button variant="text" :disabled="mailCountdown > 0" @click="sendLoginCode('Mail')">
                     {{ mailCountdown > 0 ? `${mailCountdown}s 后重发` : '获取验证码' }}
@@ -121,7 +121,7 @@
               </t-input>
             </t-form-item>
             <t-form-item>
-              <t-button theme="primary" block size="large" :loading="mailLoading" :disabled="rateLimitCountdown > 0" @click="handleCodeLogin('mail')">登录</t-button>
+              <t-button theme="primary" block size="large" :loading="mailLoading" :disabled="rateLimitCountdown > 0" @click="handleCodeLogin('mail')">{{ $t('登录') }}</t-button>
             </t-form-item>
           </t-form>
         </t-tab-panel>
@@ -129,7 +129,7 @@
 
       <!-- OAuth / 单点登录 -->
       <template v-if="oauthProviders.length">
-        <t-divider>第三方登录 / 单点登录</t-divider>
+        <t-divider>{{ $t('第三方登录 / 单点登录') }}</t-divider>
         <div class="oauth-list">
           <a
             v-for="provider in oauthProviders"
@@ -146,13 +146,13 @@
       </template>
 
       <div v-if="registerEnabled" class="register-link">
-        <span>还没有账号？</span>
-        <t-link theme="primary" @click="router.push('/register')">立即注册</t-link>
+        <span>{{ $t('还没有账号？') }}</span>
+        <t-link theme="primary" @click="router.push('/register')">{{ $t('立即注册') }}</t-link>
       </div>
 
       <!-- 忘记密码：重置密码依赖短信/邮件通道，两个通道都关时无意义 -->
       <div v-if="forgotEnabled" class="forgot-link">
-        <t-link theme="primary" @click="router.push('/forgot-password')">忘记密码？</t-link>
+        <t-link theme="primary" @click="router.push('/forgot-password')">{{ $t('忘记密码？') }}</t-link>
       </div>
 
       <div v-if="siteConfig?.copyright || siteConfig?.registration" class="login-footer">
@@ -168,21 +168,21 @@
     <!-- MFA 二步验证 -->
     <t-dialog
       v-model:visible="mfaVisible"
-      header="二步验证"
+      :header="$t('二步验证')"
       :close-on-overlay-click="false"
       :footer="false"
       width="440px"
     >
       <t-alert v-if="mfaError" theme="error" :message="mfaError" class="login-alert" />
-      <p class="mfa-tip">账号已开启二步验证，请输入 Authenticator App 中的 6 位验证码，或使用备用码。</p>
+      <p class="mfa-tip">{{ $t('账号已开启二步验证，请输入 Authenticator App 中的 6 位验证码，或使用备用码。') }}</p>
       <t-form :label-width="0" style="margin-top: 12px">
         <t-form-item>
-          <t-input v-model="mfaCode" placeholder="请输入 6 位验证码或备用码" clearable autofocus @enter="submitMfa" />
+          <t-input v-model="mfaCode" :placeholder="$t('请输入 6 位验证码或备用码')" clearable autofocus @enter="submitMfa" />
         </t-form-item>
         <t-form-item>
           <t-space>
-            <t-button theme="primary" :loading="mfaLoading" @click="submitMfa">验证并登录</t-button>
-            <t-button variant="outline" @click="cancelMfa">取消</t-button>
+            <t-button theme="primary" :loading="mfaLoading" @click="submitMfa">{{ $t('验证并登录') }}</t-button>
+            <t-button variant="outline" @click="cancelMfa">{{ $t('取消') }}</t-button>
           </t-space>
         </t-form-item>
       </t-form>
@@ -191,6 +191,7 @@
 </template>
 
 <script setup lang="ts">
+import { translate as $t } from '@/utils/i18n';
 import { computed, onBeforeUnmount, onMounted, reactive, ref } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import { MessagePlugin } from 'tdesign-vue-next';
@@ -248,7 +249,7 @@ const mfaLoading = ref(false);
 const logoSrc = computed(() => siteConfig.value?.logo || appStore.siteConfig?.logo || '');
 /** 宿主地址提示：设计稿标注当前演示端口，便于区分多套皮肤 */
 const hostHint = computed(() =>
-  typeof window === 'undefined' ? '' : `连到 ${window.location.host} 演示宿主`,
+  typeof window === 'undefined' ? '' : $t('演示宿主：{0}', window.location.host),
 );
 const backgroundStyle = computed(() =>
   siteConfig.value?.loginBackground ? { backgroundImage: `url(${siteConfig.value.loginBackground})`, backgroundSize: 'cover' } : {},
@@ -376,7 +377,7 @@ async function handleLoginResponse(res: { code: number; message?: string; data?:
 
 async function finishLogin(): Promise<void> {
   await userStore.fetchMenus().catch(() => undefined);
-  MessagePlugin.success('登录成功');
+  MessagePlugin.success($t('登录成功'));
   await router.push(resolveLoginRedirect(route.query.redirect));
 }
 
@@ -384,11 +385,11 @@ async function handlePasswordLogin() {
   errorMessage.value = '';
   lockMessage.value = '';
   if (!form.username || !form.password) {
-    MessagePlugin.warning('请输入用户名和密码');
+    MessagePlugin.warning($t('请输入用户名和密码'));
     return;
   }
   if (showCaptcha.value && !captchaCode.value) {
-    MessagePlugin.warning('请输入验证码');
+    MessagePlugin.warning($t('请输入验证码'));
     return;
   }
   loading.value = true;
@@ -417,7 +418,7 @@ async function handleCodeLogin(category: 'mobile' | 'mail') {
     return;
   }
   if (!data.code) {
-    MessagePlugin.warning('请输入验证码');
+    MessagePlugin.warning($t('请输入验证码'));
     return;
   }
   loadingRef.value = true;
@@ -468,7 +469,7 @@ async function resendActivation() {
   if (!pendingAccount.value) return;
   try {
     await api.user.sendActivateCode(pendingChannel.value, pendingAccount.value);
-    MessagePlugin.success('激活信息已发送');
+    MessagePlugin.success($t('激活信息已发送'));
     pendingMessage.value = '激活信息已发送，请查收后完成激活';
   } catch (ex) {
     MessagePlugin.error(ex instanceof Error ? ex.message : '发送失败');
@@ -484,7 +485,7 @@ async function sendLoginCode(channel: 'Sms' | 'Mail') {
   if (loginConfig.value?.login?.sendCode && !captchaCode.value) {
     showCaptcha.value = true;
     if (!captchaId.value) await loadCaptcha();
-    MessagePlugin.warning('请输入图形验证码后再发送');
+    MessagePlugin.warning($t('请输入图形验证码后再发送'));
     return;
   }
   try {
@@ -495,7 +496,7 @@ async function sendLoginCode(channel: 'Sms' | 'Mail') {
       captchaId: captchaId.value || undefined,
       captchaCode: captchaCode.value || undefined,
     });
-    MessagePlugin.success('验证码已发送');
+    MessagePlugin.success($t('验证码已发送'));
     const countRef = channel === 'Sms' ? smsCountdown : mailCountdown;
     countRef.value = 60;
     const timer = setInterval(() => {
@@ -776,20 +777,24 @@ onBeforeUnmount(() => {
 .oauth-name {
   font-size: 12px;
   margin-top: 4px;
-  max-width: 96px;
+  max-width: 160px;
   text-align: center;
   line-height: 1.3;
   overflow: hidden;
   display: -webkit-box;
   -webkit-line-clamp: 2;
   -webkit-box-orient: vertical;
-  word-break: break-all;
+  word-break: normal;
+  overflow-wrap: anywhere;
 }
 .register-link {
   text-align: center;
   margin-top: 12px;
   font-size: 13px;
   color: var(--td-text-color-placeholder);
+}
+.register-link .t-link {
+  margin-left: 4px;
 }
 .forgot-link {
   text-align: center;

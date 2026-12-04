@@ -5,19 +5,19 @@
 <template>
   <div class="admin-hub">
     <div class="page-head">
-      <h2>系统管理</h2>
-      <p>角色权限、设置中心、文件管理与特殊页入口。数据与权限由后端接口校验。</p>
+      <h2>{{ $t('系统管理') }}</h2>
+      <p>{{ $t('角色权限、设置中心、文件管理与特殊页入口。数据与权限由后端接口校验。') }}</p>
     </div>
 
     <t-row :gutter="[16, 16]">
       <t-col v-for="group in groups" :key="group.title" :xs="12" :md="6">
-        <t-card :title="group.title" :bordered="true" class="hub-card">
+        <t-card :title="$t(group.title)" :bordered="true" class="hub-card">
           <div class="entry-list">
             <button v-for="entry in group.entries" :key="entry.path" type="button" class="entry" @click="router.push(entry.path)">
               <component :is="entry.icon" class="entry-icon" />
               <span class="entry-text">
-                <span class="entry-name">{{ entry.name }}</span>
-                <span class="entry-desc">{{ entry.desc }}</span>
+                <span class="entry-name">{{ $t(entry.name) }}</span>
+                <span class="entry-desc">{{ $t(entry.desc) }}</span>
               </span>
             </button>
           </div>
@@ -62,6 +62,7 @@ const groups = [
     title: '文件与数据',
     entries: [
       { name: '文件管理', desc: '浏览、上传、下载、压缩、解压、复制、移动', path: '/admin/files', icon: FileIcon },
+      { name: '系统工具', desc: '数据库结构与备份、值集浏览、特殊页入口', path: '/admin/tools', icon: DataBaseIcon },
       { name: '数据库', desc: '表结构、执行 SQL（后端权限控制）', path: '/Admin/Db', icon: DataBaseIcon },
       { name: '模型', desc: 'XCode 模型与建表配置', path: '/Admin/XCode', icon: SystemSettingIcon },
       { name: '值集', desc: '枚举与列表型值集', path: '/Admin/Lov', icon: ChartIcon },

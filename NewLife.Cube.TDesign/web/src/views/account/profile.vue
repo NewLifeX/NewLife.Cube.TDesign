@@ -1,12 +1,12 @@
 <template>
   <div class="profile-page">
     <t-loading :loading="loading" size="small" style="width: 100%">
-      <t-card title="个人资料" class="profile-card">
+      <t-card :title="$t('个人资料')" class="profile-card">
         <template #actions>
           <t-space>
-            <t-button variant="outline" @click="router.push('/home')">返回首页</t-button>
-            <t-button variant="outline" @click="router.push('/account/security')">安全设置</t-button>
-            <t-button theme="primary" :loading="saving" @click="save">保存</t-button>
+            <t-button variant="outline" @click="router.push('/home')">{{ $t('返回首页') }}</t-button>
+            <t-button variant="outline" @click="router.push('/account/security')">{{ $t('安全设置') }}</t-button>
+            <t-button theme="primary" :loading="saving" @click="save">{{ $t('保存') }}</t-button>
           </t-space>
         </template>
 
@@ -14,16 +14,16 @@
 
         <div class="summary">
           <t-descriptions :column="2" bordered size="small">
-            <t-descriptions-item label="角色">{{ summary.roleName || '-' }}</t-descriptions-item>
-            <t-descriptions-item label="状态">
+            <t-descriptions-item :label="$t('角色')">{{ $t(summary.roleName) || '-' }}</t-descriptions-item>
+            <t-descriptions-item :label="$t('状态')">
               <t-tag size="small" :theme="summary.online ? 'success' : 'default'" variant="light">
-                {{ summary.online ? '在线' : '离线' }}
+                {{ $t(summary.online ? '在线' : '离线') }}
               </t-tag>
             </t-descriptions-item>
-            <t-descriptions-item label="登录次数">{{ summary.logins ?? '-' }}</t-descriptions-item>
-            <t-descriptions-item label="上次登录">{{ formatTime(summary.lastLogin) }}</t-descriptions-item>
-            <t-descriptions-item label="上次 IP">{{ summary.lastLoginIP || '-' }}</t-descriptions-item>
-            <t-descriptions-item label="注册时间">{{ formatTime(summary.registerTime) }}</t-descriptions-item>
+            <t-descriptions-item :label="$t('登录次数')">{{ summary.logins ?? '-' }}</t-descriptions-item>
+            <t-descriptions-item :label="$t('上次登录')">{{ formatTime(summary.lastLogin) }}</t-descriptions-item>
+            <t-descriptions-item :label="$t('上次 IP')">{{ summary.lastLoginIP || '-' }}</t-descriptions-item>
+            <t-descriptions-item :label="$t('注册时间')">{{ formatTime(summary.registerTime) }}</t-descriptions-item>
           </t-descriptions>
         </div>
 
@@ -32,43 +32,43 @@
             {{ (form.displayName || form.name || 'U').charAt(0) }}
           </t-avatar>
           <div class="avatar-actions">
-            <t-input v-model="form.avatar" placeholder="头像地址" clearable style="width: 320px" />
-            <t-button variant="outline" :loading="uploading" @click="chooseAvatar">上传头像</t-button>
+            <t-input v-model="form.avatar" :placeholder="$t('头像地址')" clearable style="width: 320px" />
+            <t-button variant="outline" :loading="uploading" @click="chooseAvatar">{{ $t('上传头像') }}</t-button>
             <input ref="avatarInput" type="file" accept="image/*" class="hidden-input" @change="onAvatarFile" />
           </div>
         </div>
 
         <t-form :data="form" label-align="top">
           <div class="profile-grid">
-            <t-form-item label="用户名">
+            <t-form-item :label="$t('用户名')">
               <t-input :value="form.name" disabled />
             </t-form-item>
-            <t-form-item label="角色">
-              <t-input :value="form.roleName || '-'" disabled />
+            <t-form-item :label="$t('角色')">
+              <t-input :value="$t(form.roleName) || '-'" disabled />
             </t-form-item>
-            <t-form-item label="昵称">
+            <t-form-item :label="$t('昵称')">
               <t-input v-model="form.displayName" clearable />
             </t-form-item>
-            <t-form-item label="性别">
+            <t-form-item :label="$t('性别')">
               <t-select v-model="form.sex">
-                <t-option :value="0" label="未知" />
-                <t-option :value="1" label="男" />
-                <t-option :value="2" label="女" />
+                <t-option :value="0" :label="$t('未知')" />
+                <t-option :value="1" :label="$t('男')" />
+                <t-option :value="2" :label="$t('女')" />
               </t-select>
             </t-form-item>
-            <t-form-item label="邮箱">
-              <t-input v-model="form.mail" placeholder="请输入邮箱" clearable />
+            <t-form-item :label="$t('邮箱')">
+              <t-input v-model="form.mail" :placeholder="$t('请输入邮箱')" clearable />
             </t-form-item>
-            <t-form-item label="手机">
-              <t-input v-model="form.mobile" placeholder="请输入手机号" clearable />
+            <t-form-item :label="$t('手机')">
+              <t-input v-model="form.mobile" :placeholder="$t('请输入手机号')" clearable />
             </t-form-item>
-            <t-form-item label="生日">
+            <t-form-item :label="$t('生日')">
               <t-date-picker v-model="form.birthday" style="width: 100%" clearable />
             </t-form-item>
-            <t-form-item label="注册时间">
+            <t-form-item :label="$t('注册时间')">
               <t-input :value="form.registerTime || '-'" disabled />
             </t-form-item>
-            <t-form-item label="备注" class="wide">
+            <t-form-item :label="$t('备注')" class="wide">
               <t-textarea v-model="form.remark" :autosize="{ minRows: 2 }" />
             </t-form-item>
           </div>
@@ -79,6 +79,7 @@
 </template>
 
 <script setup lang="ts">
+import { translate as $t } from '@/utils/i18n';
 import { onMounted, reactive, ref } from 'vue';
 import { useRouter } from 'vue-router';
 import { MessagePlugin } from 'tdesign-vue-next';
@@ -169,7 +170,7 @@ async function onAvatarFile(event: Event) {
     const path = res.data?.filePath;
     if (path) {
       form.avatar = String(path);
-      MessagePlugin.success('头像已上传，保存后生效');
+      MessagePlugin.success($t('头像已上传，保存后生效'));
     } else {
       MessagePlugin.error(res.message || '上传失败');
     }
@@ -198,7 +199,7 @@ async function save() {
       error.value = res.message || '保存失败';
       return;
     }
-    MessagePlugin.success('资料已保存');
+    MessagePlugin.success($t('资料已保存'));
     await userStore.fetchUserInfo();
     applyUser(res.data);
   } catch (ex) {

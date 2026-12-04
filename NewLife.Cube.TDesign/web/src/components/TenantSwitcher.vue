@@ -12,6 +12,7 @@
 </template>
 
 <script setup lang="ts">
+import { translate as $t } from '@/utils/i18n';
 import { computed, ref } from 'vue';
 import { MessagePlugin } from 'tdesign-vue-next';
 import { BuildingIcon } from 'tdesign-icons-vue-next';
@@ -61,7 +62,7 @@ async function onSelect(data: { value?: string | number }) {
     const tenant = options.value.find((item) => item.id === tenantId);
     // 管理后台与未开启多租户时不带 X-Tenant
     saveTenant(tenantId === 0 ? '' : (tenant?.code ?? ''));
-    MessagePlugin.success('租户已切换');
+    MessagePlugin.success($t('租户已切换'));
     window.location.reload();
   } catch (ex) {
     MessagePlugin.error(ex instanceof Error ? ex.message : '切换租户失败');

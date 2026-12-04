@@ -9,8 +9,8 @@
     <p class="status-desc">{{ description }}</p>
     <div class="status-actions">
       <slot>
-        <t-button theme="primary" @click="goHome">返回首页</t-button>
-        <t-button variant="outline" @click="goBack">返回上一页</t-button>
+        <t-button theme="primary" @click="goHome">{{ $t('返回首页') }}</t-button>
+        <t-button variant="outline" @click="goBack">{{ $t('返回上一页') }}</t-button>
       </slot>
     </div>
   </div>

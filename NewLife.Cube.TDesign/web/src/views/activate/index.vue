@@ -2,7 +2,7 @@
   <div class="activate-wrap">
     <t-card class="activate-card" :bordered="false">
       <div class="activate-header">
-        <h2>账号激活</h2>
+        <h2>{{ $t('账号激活') }}</h2>
         <p v-if="siteName" class="activate-sub">{{ siteName }}</p>
       </div>
 
@@ -13,23 +13,23 @@
           :title="linkResult.title"
           :description="linkResult.subtitle"
         >
-          <t-button theme="primary" @click="router.push('/login')">去登录</t-button>
+          <t-button theme="primary" @click="router.push('/login')">{{ $t('去登录') }}</t-button>
         </StatusPage>
 
         <template v-else>
           <t-alert v-if="message" :theme="success ? 'success' : 'error'" :message="message" class="activate-alert" />
           <t-form :label-width="0" style="margin-top: 12px">
-            <t-form-item label="激活渠道">
+            <t-form-item :label="$t('激活渠道')">
               <t-radio-group v-model="form.channel" variant="default-filled">
-                <t-radio-button value="mail">邮箱</t-radio-button>
-                <t-radio-button value="sms">手机</t-radio-button>
+                <t-radio-button value="mail">{{ $t('邮箱') }}</t-radio-button>
+                <t-radio-button value="sms">{{ $t('手机') }}</t-radio-button>
               </t-radio-group>
             </t-form-item>
-            <t-form-item label="邮箱或手机号">
-              <t-input v-model="form.account" placeholder="请输入注册时使用的邮箱或手机号" clearable />
+            <t-form-item :label="$t('邮箱或手机号')">
+              <t-input v-model="form.account" :placeholder="$t('请输入注册时使用的邮箱或手机号')" clearable />
             </t-form-item>
-            <t-form-item label="验证码">
-              <t-input v-model="form.code" placeholder="请输入验证码" clearable>
+            <t-form-item :label="$t('验证码')">
+              <t-input v-model="form.code" :placeholder="$t('请输入验证码')" clearable>
                 <template #suffix>
                   <t-button variant="text" :disabled="countdown > 0" :loading="sending" @click="resend">
                     {{ countdown > 0 ? `${countdown}s` : '获取验证码' }}
@@ -38,10 +38,10 @@
               </t-input>
             </t-form-item>
             <t-form-item>
-              <t-button theme="primary" block :loading="activating" @click="activate">激活账号</t-button>
+              <t-button theme="primary" block :loading="activating" @click="activate">{{ $t('激活账号') }}</t-button>
             </t-form-item>
             <t-form-item>
-              <t-link theme="primary" @click="router.push('/login')">返回登录</t-link>
+              <t-link theme="primary" @click="router.push('/login')">{{ $t('返回登录') }}</t-link>
             </t-form-item>
           </t-form>
         </template>
@@ -51,6 +51,7 @@
 </template>
 
 <script setup lang="ts">
+import { translate as $t } from '@/utils/i18n';
 import { computed, onBeforeUnmount, onMounted, reactive, ref } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import { MessagePlugin } from 'tdesign-vue-next';
@@ -96,7 +97,7 @@ async function activateByLink(token: string, account: string) {
 
 async function activate() {
   if (!form.account || !form.code) {
-    MessagePlugin.warning('请填写邮箱/手机号与验证码');
+    MessagePlugin.warning($t('请填写邮箱/手机号与验证码'));
     return;
   }
   activating.value = true;
@@ -106,7 +107,7 @@ async function activate() {
     success.value = res.code === 0 && !!res.data?.activated;
     message.value = success.value ? '激活成功，请使用该账号登录' : res.message || '激活失败';
     if (success.value) {
-      MessagePlugin.success('激活成功');
+      MessagePlugin.success($t('激活成功'));
       await router.push('/login');
     }
   } catch (ex) {
@@ -119,7 +120,7 @@ async function activate() {
 
 async function resend() {
   if (!form.account) {
-    MessagePlugin.warning('请输入邮箱或手机号');
+    MessagePlugin.warning($t('请输入邮箱或手机号'));
     return;
   }
   sending.value = true;
@@ -129,7 +130,7 @@ async function resend() {
       MessagePlugin.error(res.message || '发送失败');
       return;
     }
-    MessagePlugin.success('激活信息已发送');
+    MessagePlugin.success($t('激活信息已发送'));
     countdown.value = 60;
     if (timer) clearInterval(timer);
     timer = setInterval(() => {

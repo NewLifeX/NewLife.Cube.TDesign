@@ -5,20 +5,20 @@
 <template>
   <t-popup trigger="click" placement="bottom-right" :show-arrow="false" @visible-change="onVisibleChange">
     <t-badge :count="store.unread" :max-count="99" :offset="[-2, 2]">
-      <t-button theme="default" variant="text" shape="square" aria-label="消息通知">
+      <t-button theme="default" variant="text" shape="square" :aria-label="$t('消息通知')">
         <template #icon><notification-icon /></template>
       </t-button>
     </t-badge>
     <template #content>
       <div class="bell-panel">
         <div class="bell-header">
-          <span class="bell-title">消息通知</span>
+          <span class="bell-title">{{ $t('消息通知') }}</span>
           <span class="bell-status" :class="{ online: store.realtime }">
             {{ store.realtime ? '实时' : '轮询' }}
           </span>
         </div>
         <div v-if="!store.recent.length" class="bell-empty">
-          <t-empty size="small" description="暂无未读消息" />
+          <t-empty size="small" :description="$t('暂无未读消息')" />
         </div>
         <ul v-else class="bell-list">
           <li v-for="item in store.recent" :key="item.id" class="bell-item" @click="openItem(item)">
@@ -33,8 +33,8 @@
           </li>
         </ul>
         <div class="bell-actions">
-          <t-link theme="primary" @click="router.push('/notify')">查看全部</t-link>
-          <t-link :disabled="!store.hasUnread" @click="markAll">全部已读</t-link>
+          <t-link theme="primary" @click="router.push('/notify')">{{ $t('查看全部') }}</t-link>
+          <t-link :disabled="!store.hasUnread" @click="markAll">{{ $t('全部已读') }}</t-link>
         </div>
       </div>
     </template>

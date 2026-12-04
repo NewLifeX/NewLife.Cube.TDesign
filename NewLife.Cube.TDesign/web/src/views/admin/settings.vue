@@ -6,8 +6,8 @@
   <div class="settings-page">
     <div class="page-head">
       <div>
-        <h2>设置中心</h2>
-        <p>基本/系统/星尘/数据中间件/魔方为单对象配置；短信/邮件/OAuth/访问规则为列表型配置。</p>
+        <h2>{{ $t('设置中心') }}</h2>
+        <p>{{ $t('基本/系统/星尘/数据中间件/魔方为单对象配置；短信/邮件/OAuth/访问规则为列表型配置。') }}</p>
       </div>
     </div>
 
@@ -17,7 +17,7 @@
 
     <t-alert v-if="error" theme="error" :message="error" class="page-alert">
       <template #operation>
-        <t-button size="small" variant="outline" @click="loadCurrent">重试</t-button>
+        <t-button size="small" variant="outline" @click="loadCurrent">{{ $t('重试') }}</t-button>
       </template>
     </t-alert>
     <t-alert v-if="savedTip" theme="success" :message="savedTip" class="page-alert" />
@@ -27,8 +27,8 @@
       <template v-if="current.kind === 'list'">
         <t-alert theme="info" :message="`${titleOf(current)} 是列表型配置，使用标准实体页维护。`" />
         <div class="list-entry">
-          <t-button theme="primary" @click="openList(current)">打开列表管理</t-button>
-          <span v-if="listCount != null" class="muted">当前约 {{ listCount }} 条记录</span>
+          <t-button theme="primary" @click="openList(current)">{{ $t('打开列表管理') }}</t-button>
+          <span v-if="listCount != null" class="muted">{{ $t('当前约') }} {{ listCount }} {{ $t('条记录') }}</span>
         </div>
       </template>
 
@@ -54,8 +54,8 @@
             </div>
           </t-form>
           <div class="form-actions">
-            <t-button theme="primary" :loading="saving" @click="save">保存</t-button>
-            <t-button variant="outline" :loading="loading" @click="loadCurrent">重置</t-button>
+            <t-button theme="primary" :loading="saving" @click="save">{{ $t('保存') }}</t-button>
+            <t-button variant="outline" :loading="loading" @click="loadCurrent">{{ $t('重置') }}</t-button>
           </div>
         </t-loading>
       </template>
@@ -64,6 +64,7 @@
 </template>
 
 <script setup lang="ts">
+import { translate as $t } from '@/utils/i18n';
 import { computed, onMounted, reactive, ref } from 'vue';
 import { useRouter } from 'vue-router';
 import { MessagePlugin } from 'tdesign-vue-next';
@@ -172,7 +173,7 @@ async function save() {
     }
     await api.client.put(entry.path, data);
     savedTip.value = '设置已保存';
-    MessagePlugin.success('设置已保存');
+    MessagePlugin.success($t('设置已保存'));
     await loadCurrent();
   } catch (ex) {
     if (ex instanceof ApiError) {

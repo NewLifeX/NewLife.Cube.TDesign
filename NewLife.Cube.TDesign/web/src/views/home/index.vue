@@ -3,30 +3,30 @@
     <t-loading :loading="loading && !view" size="small" style="width: 100%">
       <t-alert v-if="error && !view" theme="error" :message="`工作台加载失败：${error}`">
         <template #operation>
-          <t-button size="small" variant="outline" @click="reload">重试</t-button>
+          <t-button size="small" variant="outline" @click="reload">{{ $t('重试') }}</t-button>
         </template>
       </t-alert>
 
       <template v-else>
         <div class="banner">
           <div>
-            <h2 class="banner-title">{{ greeting }}，{{ view?.displayName || '-' }}</h2>
-            <p class="banner-sub">{{ today }}<span v-if="view?.roleText"> · {{ view.roleText }}</span></p>
+            <h2 class="banner-title">{{ greetingText }}</h2>
+            <p class="banner-sub">{{ today }}<span v-if="roleText"> · {{ roleText }}</span></p>
           </div>
           <t-space>
-            <t-button v-if="!layoutEditing" variant="outline" @click="startLayoutEdit">编辑布局</t-button>
+            <t-button v-if="!layoutEditing" variant="outline" @click="startLayoutEdit">{{ $t('编辑布局') }}</t-button>
             <template v-else>
-              <t-button variant="outline" :loading="savingLayout" @click="saveLayoutChanges">保存</t-button>
+              <t-button variant="outline" :loading="savingLayout" @click="saveLayoutChanges">{{ $t('保存') }}</t-button>
               <button
                 type="button"
                 class="t-button t-button--variant-outline t-button--theme-default t-button--shape-rectangle"
                 @click="resetLayoutChanges"
               >
-                <span class="t-button__text">重置</span>
+                <span class="t-button__text">{{ $t('重置') }}</span>
               </button>
-              <t-button variant="text" @click="cancelLayoutEdit">完成</t-button>
+              <t-button variant="text" @click="cancelLayoutEdit">{{ $t('完成') }}</t-button>
             </template>
-            <t-button :loading="loading" variant="outline" @click="reload">刷新</t-button>
+            <t-button :loading="loading" variant="outline" @click="reload">{{ $t('刷新') }}</t-button>
           </t-space>
         </div>
 
@@ -36,10 +36,10 @@
         <AiDiagnose />
 
         <div v-if="layoutEditing && hiddenWidgets.length" class="hidden-widgets">
-          <div class="hidden-title">已隐藏的卡片</div>
+          <div class="hidden-title">{{ $t('已隐藏的卡片') }}</div>
           <t-space>
             <t-tag v-for="widget in hiddenWidgets" :key="widget.name" class="hidden-tag" @click="restoreWidget(widget.name)">
-              {{ widget.title }}（点击恢复）
+              {{ widget.title }}{{ $t('（点击恢复）') }}
             </t-tag>
           </t-space>
         </div>
@@ -72,7 +72,7 @@
               <template #title>
                 <div class="widget-header">
                   <span>{{ widget.title }}</span>
-                  <t-button v-if="layoutEditing" variant="text" size="small" @click="hideWidget(widget.name)">隐藏</t-button>
+                  <t-button v-if="layoutEditing" variant="text" size="small" @click="hideWidget(widget.name)">{{ $t('隐藏') }}</t-button>
                 </div>
               </template>
               <!-- 监控曲线 -->
@@ -81,16 +81,18 @@
                   <svg :viewBox="`0 0 ${chart.width} ${chart.height}`" class="monitor-chart" preserveAspectRatio="none">
                     <polyline class="line-cpu" :points="chart.cpuPoints" />
                     <polyline class="line-mem" :points="chart.memPoints" />
+                    <line v-for="(dot, index) in chartDots.cpu" :key="`cpu-${index}`" class="dot-cpu" :x1="dot.x" :y1="dot.y" :x2="dot.x" :y2="dot.y" />
+                    <line v-for="(dot, index) in chartDots.mem" :key="`mem-${index}`" class="dot-mem" :x1="dot.x" :y1="dot.y" :x2="dot.x" :y2="dot.y" />
                   </svg>
                   <div class="monitor-legend">
                     <span class="legend-cpu">CPU {{ latestMonitor?.cpu ?? 0 }}%</span>
-                    <span class="legend-mem">内存 {{ latestMonitor?.memory ?? 0 }}%</span>
+                    <span class="legend-mem">{{ $t('内存') }} {{ latestMonitor?.memory ?? 0 }}%</span>
                     <span v-if="latestMonitor?.memUsed != null && latestMonitor?.memTotal">
                       {{ latestMonitor.memUsed }} / {{ latestMonitor.memTotal }} MB
                     </span>
                   </div>
                 </div>
-                <t-empty v-else description="正在采集监控数据" />
+                <t-empty v-else :description="$t('正在采集监控数据')" />
               </template>
 
               <!-- 个人信息 -->
@@ -101,14 +103,14 @@
                     <div class="profile-name">{{ widget.profile.displayName }}</div>
                     <div class="profile-tags">
                       <t-tag size="small" :theme="widget.profile.online ? 'success' : 'default'" variant="light">
-                        {{ widget.profile.online ? '在线' : '离线' }}
+                        {{ $t(widget.profile.online ? '在线' : '离线') }}
                       </t-tag>
-                      <t-tag v-for="role in widget.profile.roles" :key="role" size="small" variant="light">{{ role }}</t-tag>
+                      <t-tag v-for="role in widget.profile.roles" :key="role" size="small" variant="light">{{ $t(role) }}</t-tag>
                     </div>
                   </div>
                 </div>
                 <t-descriptions :column="2" size="small" bordered>
-                  <t-descriptions-item v-for="(row, index) in widget.profile.rows" :key="row.key" :label="profileLabels[index] || row.key">
+                  <t-descriptions-item v-for="(row, index) in widget.profile.rows" :key="row.key" :label="$t(profileLabels[index] || row.key)">
                     {{ row.text }}
                   </t-descriptions-item>
                 </t-descriptions>
@@ -121,14 +123,14 @@
                     {{ link.name }}
                   </router-link>
                 </div>
-                <t-empty v-else description="暂无快捷入口" />
+                <t-empty v-else :description="$t('暂无快捷入口')" />
               </template>
 
               <!-- 登录与在线 -->
               <template v-else-if="widget.kind === 'loginLog'">
                 <div class="loginlog">
                   <section>
-                    <h4>最近登录</h4>
+                    <h4>{{ $t('最近登录') }}</h4>
                     <ul v-if="widget.logins?.length">
                       <li v-for="(item, index) in widget.logins" :key="`login-${index}`">
                         <span>{{ item.title }}</span>
@@ -136,10 +138,10 @@
                         <time>{{ item.time }}</time>
                       </li>
                     </ul>
-                    <t-empty v-else description="暂无登录记录" />
+                    <t-empty v-else :description="$t('暂无登录记录')" />
                   </section>
                   <section>
-                    <h4>在线用户</h4>
+                    <h4>{{ $t('在线用户') }}</h4>
                     <ul v-if="widget.onlines?.length">
                       <li v-for="(item, index) in widget.onlines" :key="`online-${index}`">
                         <span>{{ item.title }}</span>
@@ -147,7 +149,7 @@
                         <time>{{ item.time }}</time>
                       </li>
                     </ul>
-                    <t-empty v-else description="暂无在线用户" />
+                    <t-empty v-else :description="$t('暂无在线用户')" />
                   </section>
                 </div>
               </template>
@@ -164,12 +166,12 @@
 
               <p v-else-if="widget.kind === 'text'" class="text">{{ widget.text }}</p>
 
-              <t-empty v-else description="暂无数据" />
+              <t-empty v-else :description="$t('暂无数据')" />
             </t-card>
           </t-col>
         </t-row>
 
-        <t-empty v-if="view && !view.hasContent" class="empty" description="暂无工作台数据" />
+        <t-empty v-if="view && !view.hasContent" class="empty" :description="$t('暂无工作台数据')" />
       </template>
     </t-loading>
   </div>
@@ -194,6 +196,7 @@ import {
   type WorkbenchWidgetView,
 } from '@newlifex/cube';
 import { api } from '@/api';
+import { translate, translateRoles } from '@/utils/i18n';
 import AiDiagnose from '@/components/AiDiagnose.vue';
 
 const router = useRouter();
@@ -219,7 +222,18 @@ const profileLabels = ['登录次数', '最后登录', '登录地址', '注册�
 
 const view = computed(() => (raw.value ? buildWorkbenchView(raw.value) : null));
 const latestMonitor = computed(() => monitorPoints.value[monitorPoints.value.length - 1] ?? null);
-const chart = computed(() => buildMonitorChart(monitorPoints.value, 320, 120));
+const chart = computed(() => buildMonitorChart(monitorPoints.value, 320, 160));
+const chartDots = computed(() => {
+  const parse = (points: string) =>
+    (points || '')
+      .split(/\s+/)
+      .filter(Boolean)
+      .map((item) => {
+        const [x, y] = item.split(',').map(Number);
+        return { x, y };
+      });
+  return { cpu: parse(chart.value.cpuPoints), mem: parse(chart.value.memPoints) };
+});
 /** KPI 数量不是 4 的整数倍时按 3 列排，避免第二行只剩一两张卡片显得空（t-col 的 md 断点列数） */
 const kpiCols = computed(() => {
   const count = view.value?.kpis.length ?? 0;
@@ -237,6 +251,8 @@ const greeting = computed(() => {
   if (hour < 18) return '下午好';
   return '晚上好';
 });
+const greetingText = computed(() => translate(`${greeting.value}，{0}`, view.value?.displayName || '-'));
+const roleText = computed(() => (view.value?.roleText ? translateRoles(view.value.roleText) : ''));
 
 async function load(): Promise<void> {
   loading.value = true;
@@ -492,7 +508,7 @@ onBeforeUnmount(stopPolling);
 
 .monitor-chart {
   width: 100%;
-  height: 120px;
+  height: 160px;
 }
 
 .line-cpu,
@@ -500,6 +516,21 @@ onBeforeUnmount(stopPolling);
   fill: none;
   stroke-width: 2;
   vector-effect: non-scaling-stroke;
+}
+
+.dot-cpu,
+.dot-mem {
+  stroke-width: 5;
+  stroke-linecap: round;
+  vector-effect: non-scaling-stroke;
+}
+
+.dot-cpu {
+  stroke: var(--td-brand-color, #0052d9);
+}
+
+.dot-mem {
+  stroke: var(--td-success-color, #2ba471);
 }
 
 .line-cpu {

@@ -8,6 +8,7 @@ import router from './router';
 import { api } from './api';
 import { applyDarkMode, loadDarkMode } from './utils/theme';
 import { applyHtmlLanguage, loadLanguage } from './utils/language';
+import { setupI18n } from './i18n';
 import { registerAppPresets } from './utils/presets';
 
 applyDarkMode(loadDarkMode());
@@ -22,6 +23,7 @@ if (hashToken) {
 }
 
 const app = createApp(App);
+setupI18n(app);
 app.use(createPinia());
 app.use(router);
 app.use(TDesign);

@@ -7,14 +7,14 @@
     <t-card class="forgot-card" :bordered="false">
       <template #header>
         <div class="forgot-header">
-          <h2>重置密码</h2>
+          <h2>{{ $t('重置密码') }}</h2>
           <p v-if="siteName" class="forgot-sub">{{ siteName }}</p>
         </div>
       </template>
 
       <t-steps :current="step === 'input' ? 0 : 1" class="forgot-steps">
-        <t-step-item title="验证账号" />
-        <t-step-item title="设置新密码" />
+        <t-step-item :title="$t('验证账号')" />
+        <t-step-item :title="$t('设置新密码')" />
       </t-steps>
 
       <t-alert v-if="error" theme="error" :message="error" style="margin-bottom: 16px" />
@@ -23,19 +23,19 @@
       <template v-if="step === 'input'">
         <t-form :label-width="0">
           <t-form-item>
-            <t-input v-model="form.username" placeholder="请输入手机号或邮箱" size="large" clearable @blur="detectChannel" @change="detectChannel" />
+            <t-input v-model="form.username" :placeholder="$t('请输入手机号或邮箱')" size="large" clearable @blur="detectChannel" @change="detectChannel" />
           </t-form-item>
           <t-form-item>
             <t-radio-group v-model="form.channel" variant="default-filled" :disabled="!channelOptions.length">
               <t-radio-button v-for="option in channelOptions" :key="option.value" :value="option.value">{{ option.label }}</t-radio-button>
             </t-radio-group>
           </t-form-item>
-          <p class="channel-tip">渠道：{{ form.channel === 'Sms' ? '短信验证码' : '邮件验证码' }}（按账号格式自动识别）</p>
+          <p class="channel-tip">{{ $t('渠道：') }}{{ form.channel === 'Sms' ? '短信验证码' : '邮件验证码' }}{{ $t('（按账号格式自动识别）') }}</p>
           <t-form-item>
-            <t-button theme="primary" block size="large" :loading="sending" @click="onSendCode">发送验证码</t-button>
+            <t-button theme="primary" block size="large" :loading="sending" @click="onSendCode">{{ $t('发送验证码') }}</t-button>
           </t-form-item>
           <t-form-item>
-            <t-link theme="primary" @click="router.push('/login')">返回登录</t-link>
+            <t-link theme="primary" @click="router.push('/login')">{{ $t('返回登录') }}</t-link>
           </t-form-item>
         </t-form>
       </template>
@@ -44,7 +44,7 @@
       <template v-else>
         <t-form :label-width="0">
           <t-form-item>
-            <t-input v-model="form.code" placeholder="请输入验证码" size="large" clearable>
+            <t-input v-model="form.code" :placeholder="$t('请输入验证码')" size="large" clearable>
               <template #suffix>
                 <t-button variant="text" :disabled="countdown > 0" :loading="sending" @click="onResend">
                   {{ countdown > 0 ? `${countdown}s` : '重新发送' }}
@@ -53,20 +53,20 @@
             </t-input>
           </t-form-item>
           <t-form-item>
-            <t-input v-model="form.newPassword" type="password" placeholder="请输入新密码" size="large" clearable />
+            <t-input v-model="form.newPassword" type="password" :placeholder="$t('请输入新密码')" size="large" clearable />
           </t-form-item>
           <t-form-item>
-            <t-input v-model="form.confirmPassword" type="password" placeholder="请再次输入新密码" size="large" clearable />
+            <t-input v-model="form.confirmPassword" type="password" :placeholder="$t('请再次输入新密码')" size="large" clearable />
           </t-form-item>
           <p v-if="passwordHint" class="password-hint">{{ passwordHint }}</p>
           <t-form-item>
-            <t-button theme="primary" block size="large" :loading="submitting" @click="onConfirmReset">确认重置</t-button>
+            <t-button theme="primary" block size="large" :loading="submitting" @click="onConfirmReset">{{ $t('确认重置') }}</t-button>
           </t-form-item>
           <t-form-item>
             <t-space>
-              <t-link @click="step = 'input'">上一步</t-link>
+              <t-link @click="step = 'input'">{{ $t('上一步') }}</t-link>
               <t-divider layout="vertical" />
-              <t-link theme="primary" @click="router.push('/login')">返回登录</t-link>
+              <t-link theme="primary" @click="router.push('/login')">{{ $t('返回登录') }}</t-link>
             </t-space>
           </t-form-item>
         </t-form>
@@ -76,6 +76,7 @@
 </template>
 
 <script setup lang="ts">
+import { translate as $t } from '@/utils/i18n';
 import { computed, onBeforeUnmount, onMounted, reactive, ref } from 'vue';
 import { useRouter } from 'vue-router';
 import { MessagePlugin } from 'tdesign-vue-next';
@@ -145,7 +146,7 @@ const startCountdown = (seconds = 60) => {
 const onSendCode = async () => {
   detectChannel();
   if (!form.username) {
-    MessagePlugin.warning('请输入手机号或邮箱');
+    MessagePlugin.warning($t('请输入手机号或邮箱'));
     return;
   }
   sending.value = true;
@@ -154,7 +155,7 @@ const onSendCode = async () => {
     await api.user.sendCode({ channel: form.channel, username: form.username.trim(), action: 'reset' });
     step.value = 'verify';
     startCountdown();
-    MessagePlugin.success('验证码已发送');
+    MessagePlugin.success($t('验证码已发送'));
   } catch (e: unknown) {
     error.value = classifyAuthError(e).message || '发送失败，请稍后重试';
     MessagePlugin.error(error.value);
@@ -170,7 +171,7 @@ const onResend = async () => {
   try {
     await api.user.sendCode({ channel: form.channel, username: form.username.trim(), action: 'reset' });
     startCountdown();
-    MessagePlugin.success('验证码已重新发送');
+    MessagePlugin.success($t('验证码已重新发送'));
   } catch (e: unknown) {
     MessagePlugin.error(classifyAuthError(e).message || '发送失败');
   } finally {
@@ -197,7 +198,7 @@ const onConfirmReset = async () => {
       newPassword: form.newPassword,
       confirmPassword: form.confirmPassword,
     });
-    MessagePlugin.success('密码重置成功，请重新登录');
+    MessagePlugin.success($t('密码重置成功，请重新登录'));
     router.push('/login');
   } catch (e: unknown) {
     const outcome = classifyAuthError(e);

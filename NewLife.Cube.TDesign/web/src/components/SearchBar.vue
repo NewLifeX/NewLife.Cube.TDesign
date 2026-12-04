@@ -5,12 +5,12 @@
 <template>
   <t-card v-if="fields.length" class="search-bar" :bordered="false">
     <t-form :data="model" layout="inline" label-width="auto" @submit="emit('search')">
-      <t-form-item v-for="field in visibleFields" :key="field.name" :label="field.displayName || field.name">
+      <t-form-item v-for="field in visibleFields" :key="field.name" :label="$t(field.displayName || field.name)">
         <!-- 关键字 -->
         <t-input
           v-if="isKeywordField(field)"
           :value="textValue(field.name)"
-          placeholder="请输入关键字"
+          :placeholder="$t('请输入关键字')"
           clearable
           class="search-keyword"
           @change="(v: any) => setValue(field.name, v)"
@@ -24,7 +24,7 @@
             :enable-time-picker="isDateTimeSearchField(field)"
             :value-type="isDateTimeSearchField(field) ? 'YYYY-MM-DD HH:mm:ss' : 'YYYY-MM-DD'"
             clearable
-            placeholder="开始"
+            :placeholder="$t('开始')"
             class="range-date"
             @change="(v: any) => setValue(field.name, v ?? '')"
           />
@@ -34,7 +34,7 @@
             :enable-time-picker="isDateTimeSearchField(field)"
             :value-type="isDateTimeSearchField(field) ? 'YYYY-MM-DD HH:mm:ss' : 'YYYY-MM-DD'"
             clearable
-            placeholder="结束"
+            :placeholder="$t('结束')"
             class="range-date"
             @change="(v: any) => setValue(field.end, v ?? '')"
           />
@@ -56,9 +56,9 @@
           size="small"
           @change="(v: any) => setValue(field.name, v === '' ? '' : v === 'true')"
         >
-          <t-radio-button value="">全部</t-radio-button>
-          <t-radio-button value="true">是</t-radio-button>
-          <t-radio-button value="false">否</t-radio-button>
+          <t-radio-button value="">{{ $t('全部') }}</t-radio-button>
+          <t-radio-button value="true">{{ $t('是') }}</t-radio-button>
+          <t-radio-button value="false">{{ $t('否') }}</t-radio-button>
         </t-radio-group>
 
         <!-- 枚举 / 数据源 / LOV：单选或多选 -->
@@ -72,7 +72,7 @@
           class="search-select"
           @change="(v: any) => setSelect(field, v)"
         >
-          <t-option v-if="!isMultiSearchField(field)" value="" label="全部" />
+          <t-option v-if="!isMultiSearchField(field)" value="" :label="$t('全部')" />
           <t-option v-for="opt in optionsOf(field)" :key="String(opt.value)" :value="opt.value as any" :label="opt.label" />
         </t-select>
 
@@ -97,9 +97,9 @@
 
         <!-- 文本区间 -->
         <div v-else-if="isRangeField(field)" class="range-group">
-          <t-input :value="textValue(field.name)" placeholder="开始" class="range-text" @change="(v: any) => setValue(field.name, v)" />
+          <t-input :value="textValue(field.name)" :placeholder="$t('开始')" class="range-text" @change="(v: any) => setValue(field.name, v)" />
           <span class="range-sep">~</span>
-          <t-input :value="textValue(field.end)" placeholder="结束" class="range-text" @change="(v: any) => setValue(field.end, v)" />
+          <t-input :value="textValue(field.end)" :placeholder="$t('结束')" class="range-text" @change="(v: any) => setValue(field.end, v)" />
         </div>
 
         <!-- 其它文本 -->
@@ -118,11 +118,11 @@
         <t-space>
           <t-button theme="primary" :loading="loading" @click="emit('search')">
             <template #icon><search-icon /></template>
-            查询
+            {{ $t('查询') }}
           </t-button>
-          <t-button variant="outline" @click="reset">重置</t-button>
+          <t-button variant="outline" @click="reset">{{ $t('重置') }}</t-button>
           <t-button v-if="fields.length > COLLAPSE_COUNT" variant="text" @click="expanded = !expanded">
-            {{ expanded ? '收起' : `更多筛选${hiddenActiveCount ? `（${hiddenActiveCount}）` : ''}` }}
+            {{ expanded ? $t('收起') : `${$t('更多筛选')}${hiddenActiveCount ? ` (${hiddenActiveCount})` : ''}` }}
           </t-button>
         </t-space>
       </t-form-item>

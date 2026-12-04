@@ -1,7 +1,7 @@
 <template>
-  <StatusPage code="500" title="服务暂时不可用" :description="message">
-    <t-button theme="primary" @click="reload">重新加载</t-button>
-    <t-button variant="outline" @click="router.push('/home')">返回首页</t-button>
+  <StatusPage code="500" :title="$t('服务暂时不可用')" :description="message">
+    <t-button theme="primary" @click="reload">{{ $t('重新加载') }}</t-button>
+    <t-button variant="outline" @click="router.push('/home')">{{ $t('返回首页') }}</t-button>
   </StatusPage>
 </template>
 

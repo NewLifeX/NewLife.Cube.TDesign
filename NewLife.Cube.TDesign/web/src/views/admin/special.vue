@@ -5,8 +5,8 @@
 <template>
   <div class="special-page">
     <div class="page-head">
-      <h2>特殊页入口</h2>
-      <p>以下页面由接口型控制器提供，不走实体 /meta。无权限或后端未启用时由目标页给出说明，不白屏。</p>
+      <h2>{{ $t('特殊页入口') }}</h2>
+      <p>{{ $t('以下页面由接口型控制器提供，不走实体 /meta。无权限或后端未启用时由目标页给出说明，不白屏。') }}</p>
     </div>
 
     <t-table :data="entries" :columns="columns" row-key="path" bordered>
@@ -23,14 +23,14 @@
         <code class="endpoint">{{ row.endpoint }}</code>
       </template>
       <template #operations="{ row }">
-        <t-link theme="primary" @click="open(row)">打开</t-link>
+        <t-link theme="primary" @click="open(row)">{{ $t('打开') }}</t-link>
       </template>
     </t-table>
 
     <t-alert
       theme="info"
       class="degrade-tip"
-      message="降级约定：目标控制器缺少 /meta 时显示「页面暂不支持」说明页；权限不足时由后端 403 与全局提示兜底。"
+      :message="$t('降级约定：目标控制器缺少 /meta 时显示「页面暂不支持」说明页；权限不足时由后端 403 与全局提示兜底。')"
     />
   </div>
 </template>

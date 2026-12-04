@@ -7,12 +7,12 @@
     <StatusPage
       v-else-if="metaError"
       code="—"
-      title="页面暂不支持"
+      :title="$t('页面暂不支持')"
       :description="metaError"
     >
-      <t-button theme="primary" :loading="initializing" @click="reloadMeta">重新加载</t-button>
-      <t-button variant="outline" @click="router.push('/home')">返回首页</t-button>
-      <t-button variant="outline" @click="copyAddress">复制地址</t-button>
+      <t-button theme="primary" :loading="initializing" @click="reloadMeta">{{ $t('重新加载') }}</t-button>
+      <t-button variant="outline" @click="router.push('/home')">{{ $t('返回首页') }}</t-button>
+      <t-button variant="outline" @click="copyAddress">{{ $t('复制地址') }}</t-button>
     </StatusPage>
 
     <template v-else>
@@ -37,10 +37,10 @@
             </div>
           </t-form>
           <t-space v-if="canEdit">
-            <t-button theme="primary" :loading="configSaving" @click="saveConfig">保存</t-button>
-            <t-button variant="outline" :loading="configLoading" @click="loadConfigData">重置</t-button>
+            <t-button theme="primary" :loading="configSaving" @click="saveConfig">{{ $t('保存') }}</t-button>
+            <t-button variant="outline" :loading="configLoading" @click="loadConfigData">{{ $t('重置') }}</t-button>
           </t-space>
-          <t-alert v-else theme="info" message="当前账号没有修改权限" />
+          <t-alert v-else theme="info" :message="$t('当前账号没有修改权限')" />
         </t-loading>
       </t-card>
 
@@ -57,7 +57,7 @@
 
         <t-alert v-if="dataError" theme="error" :message="dataError" class="page-alert">
           <template #operation>
-            <t-button size="small" variant="outline" @click="refresh">重试</t-button>
+            <t-button size="small" variant="outline" @click="refresh">{{ $t('重试') }}</t-button>
           </template>
         </t-alert>
 
@@ -71,7 +71,7 @@
               class="chart-item"
             />
           </div>
-          <t-empty v-else description="暂无图表数据" />
+          <t-empty v-else :description="$t('暂无图表数据')" />
         </t-card>
 
         <!-- 工具栏 -->
@@ -79,29 +79,29 @@
           <t-space wrap>
             <t-button v-if="showAdd" theme="primary" @click="openAdd">
               <template #icon><add-icon /></template>
-              新增
+              {{ $t('新增') }}
             </t-button>
             <t-button v-if="showDelete && selectable" theme="danger" variant="outline" :disabled="!selectedKeys.length" @click="confirmBatchDelete">
               <template #icon><delete-icon /></template>
-              删除选中
+              {{ $t('删除选中') }}
             </t-button>
             <t-tooltip :content="deleteAllEnabled ? '按当前查询条件删除全部匹配行' : '请先设置查询条件'">
               <t-button v-if="showDelete" theme="danger" variant="text" :disabled="!deleteAllEnabled" @click="confirmDeleteAll">
-                删除全部
+                {{ $t('删除全部') }}
               </t-button>
             </t-tooltip>
             <t-button variant="outline" @click="refresh">
               <template #icon><refresh-icon /></template>
-              刷新
+              {{ $t('刷新') }}
             </t-button>
             <t-button variant="outline" @click="toggleView">
-              {{ viewMode === 'table' ? '图表' : '表格' }}
+              {{ viewMode === 'table' ? $t('图表') : $t('表格') }}
             </t-button>
             <ColumnSetting v-if="allListFields.length" v-model="columnPrefs" :fields="allListFields" @change="onColumnPrefsChange" />
             <t-dropdown v-if="state.canDevelop" :options="developOptions" trigger="click" @click="handleDevelop">
               <t-button theme="warning" variant="outline">
                 <template #icon><chart-icon /></template>
-                高级
+                {{ $t('高级') }}
               </t-button>
             </t-dropdown>
           </t-space>
@@ -121,12 +121,12 @@
             <t-dropdown v-if="showExport" :options="exportOptions" trigger="click" @click="(v: any) => handleExport(String(v.value ?? ''))">
               <t-button variant="outline">
                 <template #icon><upload-icon /></template>
-                导出
+                {{ $t('导出') }}
               </t-button>
             </t-dropdown>
             <t-button v-if="showImport" variant="outline" @click="chooseImport">
               <template #icon><download-icon /></template>
-              导入
+              {{ $t('导入') }}
             </t-button>
             <input ref="importInput" type="file" class="hidden-input" :accept="importAccept" @change="onImportFile" />
             <input ref="actionInput" type="file" class="hidden-input" :accept="actionAccept" @change="onActionFile" />
@@ -135,11 +135,11 @@
 
         <!-- 批量操作条 -->
         <div v-if="selectedKeys.length" class="batch-bar">
-          <span class="batch-count">已选 {{ selectedKeys.length }} 项</span>
+          <span class="batch-count">{{ $t('已选') }} {{ selectedKeys.length }} {{ $t('项') }}</span>
           <t-space wrap>
-            <t-button v-if="enableField && showEdit" size="small" variant="outline" @click="confirmBatchEnable(true)">批量启用</t-button>
-            <t-button v-if="enableField && showEdit" size="small" variant="outline" @click="confirmBatchEnable(false)">批量停用</t-button>
-            <t-button v-if="showDelete" size="small" theme="danger" variant="outline" @click="confirmBatchDelete">批量删除</t-button>
+            <t-button v-if="enableField && showEdit" size="small" variant="outline" @click="confirmBatchEnable(true)">{{ $t('批量启用') }}</t-button>
+            <t-button v-if="enableField && showEdit" size="small" variant="outline" @click="confirmBatchEnable(false)">{{ $t('批量停用') }}</t-button>
+            <t-button v-if="showDelete" size="small" theme="danger" variant="outline" @click="confirmBatchDelete">{{ $t('批量删除') }}</t-button>
             <t-button
               v-for="item in selectedToolbar"
               :key="'sel-' + item.name"
@@ -150,7 +150,7 @@
             >
               {{ item.displayName || item.name }}
             </t-button>
-            <t-button size="small" variant="text" @click="selectedKeys = []">取消选择</t-button>
+            <t-button size="small" variant="text" @click="selectedKeys = []">{{ $t('取消选择') }}</t-button>
           </t-space>
         </div>
 
@@ -177,7 +177,7 @@
           >
             <template #empty>
               <t-empty :description="hasConditions ? '没有匹配的数据' : '暂无数据'">
-                <t-button v-if="hasConditions" size="small" variant="outline" @click="handleReset">清空筛选</t-button>
+                <t-button v-if="hasConditions" size="small" variant="outline" @click="handleReset">{{ $t('清空筛选') }}</t-button>
               </t-empty>
             </template>
           </t-table>
@@ -191,7 +191,7 @@
             class="stat-cell"
             :style="statCellStyle(field)"
           >
-            <template v-if="isPkField(field)"><span class="stat-total">总计</span></template>
+            <template v-if="isPkField(field)"><span class="stat-total">{{ $t('总计') }}</span></template>
             <template v-else-if="statValue(field)">
               <span class="stat-label">{{ field.header || field.displayName || field.name }}</span>
               <span class="stat-value">{{ statValue(field) }}</span>
@@ -207,7 +207,7 @@
       v-if="formVisible"
       v-model:visible="formVisible"
       class="cube-form-dialog"
-      :header="isEdit ? '编辑' : '新增'"
+      :header="isEdit ? $t('编辑') : $t('新增')"
       :footer="false"
       :close-btn="false"
       :close-on-overlay-click="false"
@@ -242,16 +242,16 @@
         </template>
       </t-form>
       <div class="dialog-actions form-dialog-actions">
-        <span class="required-hint">* 为必填</span>
+        <span class="required-hint">{{ $t('* 为必填') }}</span>
         <div class="dialog-actions-buttons">
-          <t-button variant="outline" @click="requestCloseForm">取消</t-button>
-          <t-button theme="primary" :loading="formLoading" @click="submitForm">保存</t-button>
+          <t-button variant="outline" @click="requestCloseForm">{{ $t('取消') }}</t-button>
+          <t-button theme="primary" :loading="formLoading" @click="submitForm">{{ $t('保存') }}</t-button>
         </div>
       </div>
     </t-dialog>
 
     <!-- 详情弹窗 -->
-    <t-dialog v-if="detailVisible" v-model:visible="detailVisible" header="详情" width="720px" :footer="false">
+    <t-dialog v-if="detailVisible" v-model:visible="detailVisible" :header="$t('详情')" width="720px" :footer="false">
       <t-descriptions :column="1" bordered>
         <t-descriptions-item v-for="field in detailFields" :key="field.name" :label="field.displayName || field.name">
           <template v-if="detailLink(field)">
@@ -263,7 +263,7 @@
             <img :src="String(rawFieldValue(detailData, field))" alt="" class="detail-image" />
           </template>
           <template v-else-if="isFileField(field) && rawFieldValue(detailData, field)">
-            <a :href="String(rawFieldValue(detailData, field))" target="_blank" rel="noopener noreferrer">下载附件</a>
+            <a :href="String(rawFieldValue(detailData, field))" target="_blank" rel="noopener noreferrer">{{ $t('下载附件') }}</a>
           </template>
           <template v-else-if="isHtmlField(field)">
             <div class="detail-html" v-html="sanitizeHtml(rawFieldValue(detailData, field))"></div>
@@ -292,36 +292,36 @@
         clearable
       />
       <div class="dialog-actions">
-        <t-button variant="outline" @click="danger.visible = false">取消</t-button>
+        <t-button variant="outline" @click="danger.visible = false">{{ $t('取消') }}</t-button>
         <t-button
           theme="danger"
           :loading="danger.loading"
           :disabled="!!danger.word && danger.input.trim() !== danger.word"
           @click="confirmDanger"
         >
-          确定
+          {{ $t('确定') }}
         </t-button>
       </div>
     </t-dialog>
 
     <!-- 导入结果 -->
-    <t-dialog v-model:visible="importResult.visible" header="导入结果" width="640px" :footer="false">
+    <t-dialog v-model:visible="importResult.visible" :header="$t('导入结果')" width="640px" :footer="false">
       <t-alert
         :theme="importResult.success ? (importResult.failRows ? 'warning' : 'success') : 'error'"
         :message="importResult.title"
       />
       <t-descriptions :column="2" bordered size="small" class="import-detail">
-        <t-descriptions-item label="文件">{{ importResult.fileName }}</t-descriptions-item>
-        <t-descriptions-item label="后端消息">{{ importResult.message || '-' }}</t-descriptions-item>
-        <t-descriptions-item label="总计">{{ importResult.total }}</t-descriptions-item>
-        <t-descriptions-item label="成功">{{ importResult.successRows }}</t-descriptions-item>
-        <t-descriptions-item label="无效">{{ importResult.invalidRows }}</t-descriptions-item>
-        <t-descriptions-item label="失败">{{ importResult.failRows }}</t-descriptions-item>
+        <t-descriptions-item :label="$t('文件')">{{ importResult.fileName }}</t-descriptions-item>
+        <t-descriptions-item :label="$t('后端消息')">{{ importResult.message || '-' }}</t-descriptions-item>
+        <t-descriptions-item :label="$t('总计')">{{ importResult.total }}</t-descriptions-item>
+        <t-descriptions-item :label="$t('成功')">{{ importResult.successRows }}</t-descriptions-item>
+        <t-descriptions-item :label="$t('无效')">{{ importResult.invalidRows }}</t-descriptions-item>
+        <t-descriptions-item :label="$t('失败')">{{ importResult.failRows }}</t-descriptions-item>
       </t-descriptions>
       <div v-if="importResult.errors.length" class="import-errors">
         <div class="import-errors__head">
-          <span class="import-errors__title">失败明细（{{ importResult.errors.length }} 行）</span>
-          <t-button size="small" variant="outline" @click="downloadImportErrors">下载失败行 CSV</t-button>
+          <span class="import-errors__title">{{ $t('失败明细（') }}{{ importResult.errors.length }} {{ $t('行）') }}</span>
+          <t-button size="small" variant="outline" @click="downloadImportErrors">{{ $t('下载失败行 CSV') }}</t-button>
         </div>
         <t-table
           :data="importResult.errors"
@@ -333,16 +333,17 @@
           :pagination="undefined"
         />
       </div>
-      <p v-else class="import-tip">没有失败行。</p>
-      <p class="import-tip">支持 Excel / Csv / Json / Zip；失败行请修正后重新导入，或先导出对照列头。</p>
+      <p v-else class="import-tip">{{ $t('没有失败行。') }}</p>
+      <p class="import-tip">{{ $t('支持 Excel / Csv / Json / Zip；失败行请修正后重新导入，或先导出对照列头。') }}</p>
       <div class="dialog-actions">
-        <t-button theme="primary" @click="importResult.visible = false">知道了</t-button>
+        <t-button theme="primary" @click="importResult.visible = false">{{ $t('知道了') }}</t-button>
       </div>
     </t-dialog>
   </div>
 </template>
 
 <script setup lang="ts">
+import { translate as $t } from '@/utils/i18n';
 import { computed, h, markRaw, nextTick, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import { MessagePlugin } from 'tdesign-vue-next';
@@ -478,7 +479,7 @@ const pagination = reactive({
   total: 0,
   showJumper: true,
   showPageSize: true,
-  pageSizeOptions: [10, 20, 50, 100],
+  pageSizeOptions: [8, 10, 20, 50, 100],
 });
 const viewMode = ref<'table' | 'chart'>('table');
 
@@ -510,7 +511,7 @@ const formGroups = computed(() => {
   const map = new Map<string, DataField[]>();
   for (const field of formFields.value) {
     if (!isFieldVisible(field, formData)) continue;
-    const category = field.category || '基本信息';
+    const category = field.category || $t('基本信息');
     if (!map.has(category)) map.set(category, []);
     map.get(category)!.push(field);
   }
@@ -633,7 +634,7 @@ const columns = computed(() => {
   }
   list.push({
     colKey: 'operations',
-    title: '操作',
+    title: $t('操作'),
     width: 190,
     align: 'left',
     fixed: 'right',
@@ -644,15 +645,15 @@ const columns = computed(() => {
 
 /** 操作列：详情 / 编辑 / 删除（软删除行显示恢复） */
 function operationCell(row: Record<string, unknown>) {
-  const buttons: any[] = [h('a', { class: 'op-link', onClick: () => void openDetail(row) }, '详情')];
+  const buttons: any[] = [h('a', { class: 'op-link', onClick: () => void openDetail(row) }, $t('详情'))];
   if (showEdit.value) {
-    buttons.push(h('a', { class: 'op-link', onClick: () => void openEdit(row) }, '编辑'));
+    buttons.push(h('a', { class: 'op-link', onClick: () => void openEdit(row) }, $t('编辑')));
   }
   if (showDelete.value && !isDeletedRow(row)) {
-    buttons.push(h('a', { class: 'op-link op-danger', onClick: () => confirmDelete(row) }, '删除'));
+    buttons.push(h('a', { class: 'op-link op-danger', onClick: () => confirmDelete(row) }, $t('删除')));
   }
   if (isDeletedRow(row)) {
-    buttons.push(h('a', { class: 'op-link', onClick: () => void handleRestore(row) }, '恢复'));
+    buttons.push(h('a', { class: 'op-link', onClick: () => void handleRestore(row) }, $t('恢复')));
   }
   return h('div', { class: 'op-links' }, buttons);
 }
@@ -800,7 +801,7 @@ function copyAddress() {
   const url = window.location.href;
   if (navigator.clipboard?.writeText) {
     navigator.clipboard.writeText(url).then(
-      () => MessagePlugin.success('地址已复制'),
+      () => MessagePlugin.success($t('地址已复制')),
       () => MessagePlugin.warning(url),
     );
   } else {
@@ -878,7 +879,7 @@ async function saveConfig() {
       if (key in configData) data[field.mapField || field.name] = normalizeFieldValue(field, configData[key]);
     }
     await api.client.put(typePath.value, data);
-    MessagePlugin.success('保存成功');
+    MessagePlugin.success($t('保存成功'));
     await loadConfigData();
   } catch (ex) {
     if (ex instanceof ApiError) {
@@ -1019,7 +1020,7 @@ function confirmBatchDelete() {
 function confirmDeleteAll() {
   const params = currentQuery();
   if (!hasSearchConditions(params)) {
-    MessagePlugin.warning('请先设置查询条件');
+    MessagePlugin.warning($t('请先设置查询条件'));
     return;
   }
   const details = describeSearchConditions(searchFields.value, searchForm);
@@ -1031,7 +1032,7 @@ function confirmDeleteAll() {
     action: async () => {
       try {
         await logic.deleteAll(typePath.value, params);
-        MessagePlugin.success('已按条件删除');
+        MessagePlugin.success($t('已按条件删除'));
         await loadData();
       } catch (ex) {
         MessagePlugin.error(ex instanceof Error ? ex.message : '删除失败');
@@ -1152,7 +1153,7 @@ function requestCloseForm() {
     formVisible.value = false;
     return;
   }
-  if (!window.confirm('表单尚未保存，确认关闭？')) return;
+  if (!window.confirm($t('表单尚未保存，确认关闭？'))) return;
   formVisible.value = false;
 }
 
@@ -1283,7 +1284,7 @@ async function handleDelete(row: Record<string, unknown>) {
   if (id == null) return;
   try {
     await logic.remove(typePath.value, id);
-    MessagePlugin.success('删除成功');
+    MessagePlugin.success($t('删除成功'));
     await loadData();
   } catch (ex) {
     MessagePlugin.error(ex instanceof Error ? ex.message : '删除失败');
@@ -1295,7 +1296,7 @@ async function handleRestore(row: Record<string, unknown>) {
   if (id == null) return;
   try {
     await logic.restore(typePath.value, id);
-    MessagePlugin.success('恢复成功');
+    MessagePlugin.success($t('恢复成功'));
     await loadData();
   } catch (ex) {
     MessagePlugin.error(ex instanceof Error ? ex.message : '恢复失败');
@@ -1306,7 +1307,7 @@ async function handleBatchDelete() {
   if (!selectedKeys.value.length) return;
   try {
     await logic.deleteSelect(typePath.value, selectedKeys.value);
-    MessagePlugin.success('批量删除成功');
+    MessagePlugin.success($t('批量删除成功'));
     selectedKeys.value = [];
     await loadData();
   } catch (ex) {
@@ -1321,7 +1322,7 @@ async function handleExport(format: string) {
   if (!format) return;
   const params: Record<string, unknown> = { format, ...currentQuery() };
   try {
-    MessagePlugin.info('正在生成导出文件...');
+    MessagePlugin.info($t('正在生成导出文件...'));
     const response = await api.client.request({
       url: `${typePath.value}/export`,
       method: 'GET',
@@ -1330,7 +1331,7 @@ async function handleExport(format: string) {
     });
     const blob = response instanceof Blob ? response : ((response as unknown as { data?: Blob }).data ?? null);
     if (!blob) {
-      MessagePlugin.error('导出失败：未收到文件流');
+      MessagePlugin.error($t('导出失败：未收到文件流'));
       return;
     }
     const name = `${(state.entity?.name || 'export').replace(/[\\/:*?"<>|]/g, '_')}_${Date.now()}.${EXPORT_EXT[format] ?? 'dat'}`;
@@ -1342,7 +1343,7 @@ async function handleExport(format: string) {
     link.click();
     document.body.removeChild(link);
     window.URL.revokeObjectURL(url);
-    MessagePlugin.success('导出完成');
+    MessagePlugin.success($t('导出完成'));
   } catch (ex) {
     MessagePlugin.error(ex instanceof Error ? ex.message : '导出失败');
   }
@@ -1489,7 +1490,7 @@ function runDataAction(field: DataField, record: Record<string, unknown>) {
   return api.client
     .request({ url: `${typePath.value}/${action}`, method: 'POST', params })
     .then(() => {
-      MessagePlugin.success('操作成功');
+      MessagePlugin.success($t('操作成功'));
       return loadData();
     })
     .catch((ex: unknown) => MessagePlugin.error(ex instanceof Error ? ex.message : '操作失败'));
@@ -1497,7 +1498,7 @@ function runDataAction(field: DataField, record: Record<string, unknown>) {
 
 function runToolbarItem(item: ToolbarItem) {
   if (item.requiresSelection && !selectedKeys.value.length) {
-    MessagePlugin.warning('请先选择数据');
+    MessagePlugin.warning($t('请先选择数据'));
     return;
   }
   const exec = async () => {
@@ -1505,7 +1506,7 @@ function runToolbarItem(item: ToolbarItem) {
       const renderer = getToolbarRenderer(item.renderer);
       if (renderer) return renderer(item);
       if (!item.action) {
-        MessagePlugin.info('该自定义按钮未注册渲染器');
+        MessagePlugin.info($t('该自定义按钮未注册渲染器'));
         return;
       }
     }
@@ -1531,7 +1532,7 @@ function runToolbarItem(item: ToolbarItem) {
         params: method === 'GET' ? params : undefined,
         data: method === 'GET' ? undefined : params,
       });
-      MessagePlugin.success('操作成功');
+      MessagePlugin.success($t('操作成功'));
       await loadData();
     } catch (ex) {
       MessagePlugin.error(ex instanceof Error ? ex.message : '操作失败');
@@ -1567,7 +1568,7 @@ async function onActionFile(event: Event) {
       data: form,
       headers: { 'Content-Type': 'multipart/form-data' },
     });
-    MessagePlugin.success('上传成功');
+    MessagePlugin.success($t('上传成功'));
     await loadData();
   } catch (ex) {
     MessagePlugin.error(ex instanceof Error ? ex.message : '上传失败');

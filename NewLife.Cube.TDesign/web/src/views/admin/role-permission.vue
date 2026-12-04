@@ -6,21 +6,21 @@
   <div class="perm-page">
     <div class="page-head">
       <div>
-        <h2>角色权限树</h2>
-        <p>勾选菜单可执行的操作位；父级半选表示部分子菜单已授权。保存格式为「资源#权限位」。</p>
+        <h2>{{ $t('角色权限树') }}</h2>
+        <p>{{ $t('勾选菜单可执行的操作位；父级半选表示部分子菜单已授权。保存格式为「资源#权限位」。') }}</p>
       </div>
       <t-space>
-        <t-select v-model="roleId" :loading="loadingRoles" class="role-select" placeholder="选择角色" @change="loadTree">
+        <t-select v-model="roleId" :loading="loadingRoles" class="role-select" :placeholder="$t('选择角色')" @change="loadTree">
           <t-option v-for="role in roles" :key="role.id" :value="role.id" :label="role.name" />
         </t-select>
-        <t-button variant="outline" :loading="loading" @click="loadTree">刷新</t-button>
-        <t-button theme="primary" :loading="saving" :disabled="!roleId || !rows.length" @click="save">保存</t-button>
+        <t-button variant="outline" :loading="loading" @click="loadTree">{{ $t('刷新') }}</t-button>
+        <t-button theme="primary" :loading="saving" :disabled="!roleId || !rows.length" @click="save">{{ $t('保存') }}</t-button>
       </t-space>
     </div>
 
     <t-alert v-if="error" theme="error" :message="error" class="page-alert">
       <template #operation>
-        <t-button size="small" variant="outline" @click="loadTree">重试</t-button>
+        <t-button size="small" variant="outline" @click="loadTree">{{ $t('重试') }}</t-button>
       </template>
     </t-alert>
     <t-alert v-if="restrictedTip" theme="warning" :message="restrictedTip" class="page-alert" />
@@ -29,14 +29,14 @@
     <t-card :bordered="true">
       <t-loading :loading="loading" size="small" style="width: 100%">
         <div v-if="!rows.length && !loading" class="empty-wrap">
-          <t-empty description="请选择角色后加载权限树" />
+          <t-empty :description="$t('请选择角色后加载权限树')" />
         </div>
         <div v-else class="perm-scroll">
           <table class="perm-table">
             <thead>
               <tr>
-                <th class="col-name">菜单</th>
-                <th class="col-all">全选</th>
+                <th class="col-name">{{ $t('菜单') }}</th>
+                <th class="col-all">{{ $t('全选') }}</th>
                 <th v-for="flag in flagDefs" :key="flag.value" class="col-flag">
                   <div class="flag-head">
                     <t-checkbox
@@ -83,6 +83,7 @@
 </template>
 
 <script setup lang="ts">
+import { translate as $t } from '@/utils/i18n';
 import { onMounted, ref } from 'vue';
 import { MessagePlugin } from 'tdesign-vue-next';
 import { api } from '@/api';
@@ -224,7 +225,7 @@ async function save() {
       return;
     }
     savedTip.value = `已保存 ${roleId.value} 号角色的权限`;
-    MessagePlugin.success('权限已保存');
+    MessagePlugin.success($t('权限已保存'));
     await loadTree();
   } catch (ex) {
     error.value = ex instanceof Error ? ex.message : '保存失败';

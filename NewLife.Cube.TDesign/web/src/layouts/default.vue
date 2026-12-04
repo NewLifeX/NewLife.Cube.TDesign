@@ -13,7 +13,7 @@
         <span v-else>{{ appStore.collapsed ? '魔' : siteName }}</span>
       </div>
       <div v-if="menuSearchEnabled && !appStore.collapsed" class="menu-search">
-        <t-input v-model="menuKeyword" size="small" placeholder="搜索菜单 (Ctrl+K)" clearable>
+        <t-input v-model="menuKeyword" size="small" :placeholder="$t('搜索菜单 (Ctrl+K)')" clearable>
           <template #prefix-icon><search-icon /></template>
         </t-input>
       </div>
@@ -32,7 +32,7 @@
     <!-- 抽屉侧栏（窄屏） -->
     <t-drawer v-model:visible="mobileMenu" placement="left" size="232px" :footer="false" :header="siteName">
       <div v-if="menuSearchEnabled" class="menu-search">
-        <t-input v-model="menuKeyword" size="small" placeholder="搜索菜单" clearable>
+        <t-input v-model="menuKeyword" size="small" :placeholder="$t('搜索菜单')" clearable>
           <template #prefix-icon><search-icon /></template>
         </t-input>
       </div>
@@ -50,7 +50,7 @@
             theme="default"
             variant="text"
             shape="square"
-            aria-label="切换侧栏"
+            :aria-label="$t('切换侧栏')"
             @click="toggleSidebar"
           >
             <template #icon>
@@ -78,20 +78,20 @@
           </t-head-menu>
 
           <t-breadcrumb v-if="appStore.layout === 'side' || isNarrow" class="header-breadcrumb">
-            <t-breadcrumb-item to="/home">首页</t-breadcrumb-item>
+            <t-breadcrumb-item to="/home">{{ $t('首页') }}</t-breadcrumb-item>
             <t-breadcrumb-item v-for="item in breadcrumb" :key="item">{{ item }}</t-breadcrumb-item>
           </t-breadcrumb>
         </div>
 
         <div class="header-right">
           <TenantSwitcher />
-          <t-tooltip content="搜索菜单 (Ctrl+K)">
-            <t-button v-if="menuSearchEnabled" theme="default" variant="text" shape="square" aria-label="搜索菜单" @click="searchVisible = true">
+          <t-tooltip :content="$t('搜索菜单 (Ctrl+K)')">
+            <t-button v-if="menuSearchEnabled" theme="default" variant="text" shape="square" :aria-label="$t('搜索菜单')" @click="searchVisible = true">
               <template #icon><search-icon /></template>
             </t-button>
           </t-tooltip>
-          <t-tooltip content="刷新当前页">
-            <t-button theme="default" variant="text" shape="square" aria-label="刷新当前页" @click="refreshCurrentTab">
+          <t-tooltip :content="$t('刷新当前页')">
+            <t-button theme="default" variant="text" shape="square" :aria-label="$t('刷新当前页')" @click="refreshCurrentTab">
               <template #icon><refresh-icon /></template>
             </t-button>
           </t-tooltip>
@@ -111,8 +111,8 @@
               </template>
             </t-button>
           </t-tooltip>
-          <t-tooltip content="外观与语言">
-            <t-button theme="default" variant="text" shape="square" aria-label="外观与语言" @click="settingsVisible = true">
+          <t-tooltip :content="$t('外观与语言')">
+            <t-button theme="default" variant="text" shape="square" :aria-label="$t('外观与语言')" @click="settingsVisible = true">
               <template #icon><setting-icon /></template>
             </t-button>
           </t-tooltip>
@@ -123,7 +123,7 @@
                 {{ (userStore.displayName || 'U').charAt(0) }}
               </t-avatar>
               <span class="header-user-name">{{ userStore.displayName }}</span>
-              <t-tag v-if="userRole" size="small" variant="light" class="header-role">{{ userRole }}</t-tag>
+              <t-tag v-if="userRole" size="small" variant="light" class="header-role">{{ $t(userRole) }}</t-tag>
             </t-button>
           </t-dropdown>
         </div>
@@ -145,7 +145,7 @@
               {{ t.title }}
             </t-tag>
             <t-dropdown :options="tabActions" trigger="click" @click="onTabAction">
-              <t-button theme="default" variant="text" size="small" aria-label="标签操作">
+              <t-button theme="default" variant="text" size="small" :aria-label="$t('标签操作')">
                 <template #icon><more-icon /></template>
               </t-button>
             </t-dropdown>
@@ -199,13 +199,18 @@ import AiAssistant from '@/components/AiAssistant.vue';
 import { useAppStore } from '@/stores/app';
 import { useUserStore } from '@/stores/user';
 import { filterMenus, findMenuByUrl, findMenuChain, mixSideMenus, topMenus } from '@/utils/menu';
+import { translate } from '@/utils/i18n';
 
 const route = useRoute();
 const router = useRouter();
 const appStore = useAppStore();
 const userStore = useUserStore();
 
-const siteName = computed(() => appStore.siteConfig?.name || '魔方管理平台');
+const siteName = computed(() => {
+  const full = appStore.siteConfig?.name || translate('魔方管理平台');
+  // 侧栏品牌只显示产品名，皮肤标识留在登录页与关于信息里，避免 240px 侧栏被截断
+  return full.replace(/（[^）]*）|\([^)]*\)/g, '').trim() || full;
+});
 const siteLogo = computed(() => appStore.siteConfig?.logo || '');
 const menuSearchEnabled = computed(() => appStore.siteConfig?.features?.menuSearch !== false);
 const userRole = computed(() => userStore.userInfo?.roleName || '');
@@ -286,10 +291,10 @@ function syncTab() {
   const custom = isCustomPath(route.path);
   const chain = custom ? [] : findMenuChain(userStore.menus as MenuItem[], route.path);
   const title = custom
-    ? (route.meta.title as string) || route.path
+    ? translate((route.meta.title as string) || route.path)
     : chain.length
       ? chain[chain.length - 1].displayName || chain[chain.length - 1].name
-      : (route.meta.title as string) || route.path;
+      : translate((route.meta.title as string) || route.path);
   const home = isHomePath(route.path);
   const tab = createTab(home ? '/home' : route.path, home ? '/home' : route.fullPath, title);
   tabs.value = openTab(tabs.value, tab);
@@ -320,12 +325,12 @@ function closeTabAndNavigate(id: string) {
   }
 }
 
-const tabActions = [
-  { content: '刷新当前页', value: 'refresh' },
-  { content: '关闭当前', value: 'current' },
-  { content: '关闭其它', value: 'others' },
-  { content: '关闭全部', value: 'all' },
-];
+const tabActions = computed(() => [
+  { content: translate('刷新当前页'), value: 'refresh' },
+  { content: translate('关闭当前'), value: 'current' },
+  { content: translate('关闭其它'), value: 'others' },
+  { content: translate('关闭全部'), value: 'all' },
+]);
 
 function onTabAction(data: { value?: string | number }) {
   const action = String(data.value ?? '');
@@ -373,18 +378,18 @@ const headMenuValue = computed(() => {
 
 const breadcrumb = computed(() => {
   const special: Record<string, string> = {
-    '/home': '首页',
-    '/account/profile': '个人资料',
-    '/account/security': '安全设置',
-    '/notify': '消息中心',
-    '/admin': '系统管理',
+    '/home': translate('首页'),
+    '/account/profile': translate('个人资料'),
+    '/account/security': translate('安全设置'),
+    '/notify': translate('消息中心'),
+    '/admin': translate('系统管理'),
   };
   if (special[route.path]) return [];
-  if (isCustomPath(route.path)) return route.meta.title ? [String(route.meta.title)] : [];
+  if (isCustomPath(route.path)) return route.meta.title ? [translate(String(route.meta.title))] : [];
   const chain = findMenuChain(userStore.menus as MenuItem[], route.path);
   const names = chain.slice(1).map((item) => item.displayName || item.name);
   if (names.length) return names;
-  return (route.meta.title as string) && route.path !== '/home' ? [route.meta.title as string] : [];
+  return route.meta.title && route.path !== '/home' ? [translate(String(route.meta.title))] : [];
 });
 
 function navigateTo(url: string, newWindow?: boolean) {
@@ -442,11 +447,11 @@ watch(
 // ── 用户菜单 ──
 const userDropdown = computed(() => {
   const options: Array<{ content: string; value: string }> = [
-    { content: '工作台', value: 'home' },
-    { content: '个人资料', value: 'profile' },
-    { content: '安全设置', value: 'security' },
-    { content: '系统管理', value: 'admin' },
-    { content: '退出登录', value: 'logout' },
+    { content: translate('工作台'), value: 'home' },
+    { content: translate('个人资料'), value: 'profile' },
+    { content: translate('安全设置'), value: 'security' },
+    { content: translate('系统管理'), value: 'admin' },
+    { content: translate('退出登录'), value: 'logout' },
   ];
   return options;
 });

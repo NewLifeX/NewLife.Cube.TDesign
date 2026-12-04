@@ -2,6 +2,7 @@ import { createRouter, createWebHistory, type RouteRecordRaw } from 'vue-router'
 import DefaultLayout from '@/layouts/default.vue';
 import { api } from '@/api';
 import { buildLoginLocation, isAuthPath } from '@/utils/redirect';
+import { translate } from '@/utils/i18n';
 
 /** 无需登录即可访问的页面 */
 const PUBLIC_PATHS = ['/login', '/register', '/forgot-password', '/activate', '/403', '/429', '/500'];
@@ -120,6 +121,12 @@ const routes: RouteRecordRaw[] = [
         meta: { title: '特殊页入口' },
       },
       {
+        path: 'admin/tools',
+        name: 'SystemTools',
+        component: () => import('@/views/admin/tools.vue'),
+        meta: { title: '系统工具' },
+      },
+      {
         path: 'admin/notification-send',
         name: 'NotificationSend',
         component: () => import('@/views/admin/notification-send.vue'),
@@ -153,7 +160,7 @@ router.beforeEach((to) => {
 });
 
 router.afterEach((to) => {
-  const title = (to.meta.title as string) || '';
+  const title = translate((to.meta.title as string) || '');
   document.title = title ? `${title} - 魔方` : '魔方';
 });
 

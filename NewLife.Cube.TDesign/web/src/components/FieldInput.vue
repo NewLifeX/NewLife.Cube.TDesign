@@ -14,7 +14,7 @@
       clearable
       :disabled="disabled"
       style="width: 100%; margin-bottom: 4px"
-      :placeholder="level === 0 ? '请选择省份' : '请选择下级'"
+      :placeholder="level === 0 ? $t('请选择省份') : $t('请选择下级')"
       @change="(v: any) => onAreaChange(level, v)"
     />
   </div>
@@ -48,7 +48,7 @@
     filterable
     :multiple="isMulti"
     style="width: 100%"
-    :placeholder="'请选择' + label"
+    :placeholder="$t('请选择{0}', label)"
     @change="(v: any) => emit('update:modelValue', v)"
   />
 
@@ -60,7 +60,7 @@
     clearable
     filterable
     style="width: 100%"
-    :placeholder="'请选择' + label"
+    :placeholder="$t('请选择{0}', label)"
     @change="(v: any) => emit('update:modelValue', normalizeSelectOut(v))"
   >
     <t-option v-for="opt in options" :key="opt.value" :value="opt.value" :label="opt.label" />
@@ -71,7 +71,7 @@
     :value="toNumber(modelValue)"
     :decimal-places="wt === 'number' ? precisionOf : 0"
     :disabled="disabled"
-    :placeholder="'请输入' + label"
+    :placeholder="$t('请输入{0}', label)"
     theme="normal"
     style="width: 100%"
     @change="(v: any) => emit('update:modelValue', v ?? '')"
@@ -85,7 +85,7 @@
     :disabled="disabled"
     value-type="YYYY-MM-DD HH:mm:ss"
     style="width: 100%"
-    :placeholder="'请选择' + label"
+    :placeholder="$t('请选择{0}', label)"
     @change="(v: any) => emit('update:modelValue', v ?? '')"
   />
 
@@ -96,7 +96,7 @@
     :disabled="disabled"
     value-type="YYYY-MM-DD"
     style="width: 100%"
-    :placeholder="'请选择' + label"
+    :placeholder="$t('请选择{0}', label)"
     @change="(v: any) => emit('update:modelValue', v ?? '')"
   />
 
@@ -106,7 +106,7 @@
     clearable
     :disabled="disabled"
     style="width: 100%"
-    :placeholder="'请选择' + label"
+    :placeholder="$t('请选择{0}', label)"
     @change="(v: any) => emit('update:modelValue', v ?? '')"
   />
 
@@ -126,7 +126,7 @@
     clearable
     filterable
     style="width: 100%"
-    placeholder="请选择图标"
+    :placeholder="$t('请选择图标')"
     @change="(v: any) => emit('update:modelValue', v ?? '')"
   >
     <t-option v-for="name in iconOptions()" :key="name" :value="name" :label="name">
@@ -140,15 +140,15 @@
   <!-- Markdown：编辑 / 预览 -->
   <div v-else-if="wt === 'markdown'" class="field-editor">
     <t-radio-group v-model="editorMode" variant="default-filled" size="small" class="editor-tabs">
-      <t-radio-button value="edit">编辑</t-radio-button>
-      <t-radio-button value="preview">预览</t-radio-button>
+      <t-radio-button value="edit">{{ $t('编辑') }}</t-radio-button>
+      <t-radio-button value="preview">{{ $t('预览') }}</t-radio-button>
     </t-radio-group>
     <t-textarea
       v-if="editorMode === 'edit'"
       :value="modelValue ?? ''"
       :disabled="disabled"
       :autosize="{ minRows: 4 }"
-      placeholder="支持 Markdown，# 标题、**粗体**、- 列表、```代码块```"
+      :placeholder="$t('支持 Markdown，# 标题、**粗体**、- 列表、```代码块```')"
       @change="(v: any) => emit('update:modelValue', v)"
     />
     <div v-else class="editor-preview" v-html="renderAiMarkdown(String(modelValue ?? ''))"></div>
@@ -158,14 +158,14 @@
   <div v-else-if="wt === 'html'" class="field-editor">
     <t-radio-group v-model="editorMode" variant="default-filled" size="small" class="editor-tabs">
       <t-radio-button value="edit">HTML</t-radio-button>
-      <t-radio-button value="preview">预览</t-radio-button>
+      <t-radio-button value="preview">{{ $t('预览') }}</t-radio-button>
     </t-radio-group>
     <t-textarea
       v-if="editorMode === 'edit'"
       :value="modelValue ?? ''"
       :disabled="disabled"
       :autosize="{ minRows: 4 }"
-      placeholder="请输入 HTML 片段，预览会过滤脚本与事件属性"
+      :placeholder="$t('请输入 HTML 片段，预览会过滤脚本与事件属性')"
       @change="(v: any) => emit('update:modelValue', v)"
     />
     <div v-else class="editor-preview" v-html="sanitizeHtml(modelValue)"></div>
@@ -177,11 +177,11 @@
       :value="modelValue ?? ''"
       :disabled="disabled"
       :autosize="{ minRows: 4 }"
-      placeholder="请输入合法 JSON"
+      :placeholder="$t('请输入合法 JSON')"
       @change="(v: any) => emit('update:modelValue', v)"
     />
     <t-space class="editor-actions">
-      <t-link theme="primary" @click="formatJson">格式化</t-link>
+      <t-link theme="primary" @click="formatJson">{{ $t('格式化') }}</t-link>
       <span v-if="jsonError" class="field-json-error">{{ jsonError }}</span>
     </t-space>
   </div>
@@ -190,11 +190,11 @@
   <div v-else-if="wt === 'image'" class="field-media">
     <img v-if="modelValue" :src="String(modelValue)" alt="" class="field-image__preview" />
     <div class="field-media__body">
-      <t-input :value="modelValue ?? ''" :disabled="disabled" placeholder="图片地址" @change="(v: any) => emit('update:modelValue', v)" />
+      <t-input :value="modelValue ?? ''" :disabled="disabled" :placeholder="$t('图片地址')" @change="(v: any) => emit('update:modelValue', v)" />
       <div class="field-media__actions">
-        <t-button v-if="canUpload" variant="outline" size="small" :loading="uploading" @click="chooseFile">上传</t-button>
-        <t-link v-if="modelValue" :href="String(modelValue)" target="_blank" rel="noopener noreferrer">打开</t-link>
-        <t-link v-if="modelValue && !disabled" theme="danger" @click="emit('update:modelValue', '')">删除</t-link>
+        <t-button v-if="canUpload" variant="outline" size="small" :loading="uploading" @click="chooseFile">{{ $t('上传') }}</t-button>
+        <t-link v-if="modelValue" :href="String(modelValue)" target="_blank" rel="noopener noreferrer">{{ $t('打开') }}</t-link>
+        <t-link v-if="modelValue && !disabled" theme="danger" @click="emit('update:modelValue', '')">{{ $t('删除') }}</t-link>
         <span class="field-upload-hint">{{ uploadHint }}</span>
       </div>
     </div>
@@ -203,11 +203,11 @@
   <!-- 附件：下载 / 上传 / 删除 -->
   <div v-else-if="wt === 'file'" class="field-media">
     <div class="field-media__body">
-      <t-input :value="modelValue ?? ''" :disabled="disabled" placeholder="附件地址" @change="(v: any) => emit('update:modelValue', v)" />
+      <t-input :value="modelValue ?? ''" :disabled="disabled" :placeholder="$t('附件地址')" @change="(v: any) => emit('update:modelValue', v)" />
       <div class="field-media__actions">
-        <t-button v-if="canUpload" variant="outline" size="small" :loading="uploading" @click="chooseFile">上传</t-button>
-        <t-link v-if="modelValue" :href="String(modelValue)" target="_blank" rel="noopener noreferrer">下载</t-link>
-        <t-link v-if="modelValue && !disabled" theme="danger" @click="emit('update:modelValue', '')">删除</t-link>
+        <t-button v-if="canUpload" variant="outline" size="small" :loading="uploading" @click="chooseFile">{{ $t('上传') }}</t-button>
+        <t-link v-if="modelValue" :href="String(modelValue)" target="_blank" rel="noopener noreferrer">{{ $t('下载') }}</t-link>
+        <t-link v-if="modelValue && !disabled" theme="danger" @click="emit('update:modelValue', '')">{{ $t('删除') }}</t-link>
         <span class="field-upload-hint">{{ uploadHint }}</span>
       </div>
     </div>
@@ -219,7 +219,7 @@
     v-else-if="isTextarea"
     :value="modelValue ?? ''"
     :disabled="disabled"
-    :placeholder="'请输入' + label"
+    :placeholder="$t('请输入{0}', label)"
     :autosize="{ minRows: 3 }"
     @change="(v: any) => emit('update:modelValue', v)"
   />
@@ -229,7 +229,7 @@
     type="password"
     :value="modelValue ?? ''"
     :disabled="disabled"
-    :placeholder="'请输入' + label"
+    :placeholder="$t('请输入{0}', label)"
     @change="(v: any) => emit('update:modelValue', v)"
   />
 
@@ -238,7 +238,7 @@
     :value="modelValue ?? ''"
     :type="inputType"
     :disabled="disabled"
-    :placeholder="'请输入' + label"
+    :placeholder="$t('请输入{0}', label)"
     @change="(v: any) => emit('update:modelValue', v)"
   />
 
@@ -565,3 +565,4 @@ watch(
   display: none;
 }
 </style>
+

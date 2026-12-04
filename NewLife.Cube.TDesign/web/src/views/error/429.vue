@@ -1,10 +1,10 @@
 <template>
   <div class="status-wrap">
-    <StatusPage code="429" title="操作过于频繁" :description="`请求被限流${retry > 0 ? `，请在 ${retry} 秒后重试` : '，请稍后重试'}。`">
+    <StatusPage code="429" :title="$t('操作过于频繁')" :description="`请求被限流${retry > 0 ? `，请在 ${retry} 秒后重试` : '，请稍后重试'}。`">
       <t-button theme="primary" :disabled="retry > 0" @click="retryNow">
         {{ retry > 0 ? `${retry} 秒后可重试` : '重新加载' }}
       </t-button>
-      <t-button variant="outline" @click="router.push('/home')">返回首页</t-button>
+      <t-button variant="outline" @click="router.push('/home')">{{ $t('返回首页') }}</t-button>
     </StatusPage>
   </div>
 </template>

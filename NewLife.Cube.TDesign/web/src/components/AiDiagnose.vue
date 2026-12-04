@@ -3,12 +3,12 @@
   仅站点开启 AI（Site.features.ai.enabled）且当前账号为系统管理员时显示。
 -->
 <template>
-  <t-card v-if="enabled" title="AI 系统诊断" :bordered="true" class="ai-diagnose">
+  <t-card v-if="enabled" :title="$t('AI 系统诊断')" :bordered="true" class="ai-diagnose">
     <template #actions>
       <t-space>
-        <t-button theme="primary" size="small" :loading="running" @click="start">开始诊断</t-button>
-        <t-button v-if="report" variant="outline" size="small" @click="download">下载报告</t-button>
-        <t-button v-if="report" variant="text" size="small" @click="clear">清空</t-button>
+        <t-button theme="primary" size="small" :loading="running" @click="start">{{ $t('开始诊断') }}</t-button>
+        <t-button v-if="report" variant="outline" size="small" @click="download">{{ $t('下载报告') }}</t-button>
+        <t-button v-if="report" variant="text" size="small" @click="clear">{{ $t('清空') }}</t-button>
       </t-space>
     </template>
 
@@ -20,12 +20,13 @@
     </div>
     <div v-else class="diagnose-empty">
       <t-icon name="info-circle" size="20px" />
-      <span>点击「开始诊断」，AI 将汇总 CPU/内存/错误数等指标并输出健康报告</span>
+      <span>{{ $t('点击「开始诊断」，AI 将汇总 CPU/内存/错误数等指标并输出健康报告') }}</span>
     </div>
   </t-card>
 </template>
 
 <script setup lang="ts">
+import { translate as $t } from '@/utils/i18n';
 import { computed, nextTick, ref } from 'vue';
 import { MessagePlugin } from 'tdesign-vue-next';
 import { api } from '@/api';
@@ -105,7 +106,7 @@ async function start() {
         }
       }
     }
-    if (report.value) MessagePlugin.success('诊断完成');
+    if (report.value) MessagePlugin.success($t('诊断完成'));
   } catch (ex) {
     error.value = ex instanceof Error ? ex.message : 'AI 诊断失败';
   } finally {
