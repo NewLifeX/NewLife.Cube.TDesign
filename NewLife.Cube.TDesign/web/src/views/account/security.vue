@@ -46,6 +46,7 @@
             <t-input v-model="passwordForm.newPassword2" type="password" placeholder="确认新密码" clearable />
           </div>
           <t-button theme="primary" class="security-action" :loading="changing" @click="changePassword">修改密码</t-button>
+          <p class="security-hint">密码要求：{{ passwordRuleText }}</p>
         </t-card>
 
         <t-card title="二步验证（MFA）">
@@ -91,9 +92,15 @@
               <t-button theme="danger" variant="text" size="small" @click="unbind(record)">解绑</t-button>
             </div>
           </div>
-          <div v-if="binds?.oAuthItems?.length" class="bind-platforms">
+          <div v-if="bindablePlatforms.length" class="bind-platforms">
             <span class="bind-label">可绑定平台：</span>
-            <t-tag v-for="item in binds.oAuthItems" :key="item.name" theme="primary" variant="light">{{ item.nickName || item.name }}</t-tag>
+            <div class="bind-platform" v-for="item in bindablePlatforms" :key="item.name">
+              <span>{{ item.nickName || item.name }}</span>
+              <t-button size="small" variant="outline" @click="bind(item.name || '')">绑定</t-button>
+            </div>
+          </div>
+          <div v-else class="bind-platforms">
+            <span class="bind-label">可绑定平台：暂无（管理员未配置 OAuth 平台）</span>
           </div>
         </t-card>
 
@@ -107,7 +114,7 @@
 </template>
 
 <script setup lang="ts">
-import { onBeforeUnmount, onMounted, reactive, ref } from 'vue';
+import { computed, onBeforeUnmount, onMounted, reactive, ref } from 'vue';
 import { useRouter } from 'vue-router';
 import { MessagePlugin } from 'tdesign-vue-next';
 import type { BindsResult, LoginConfig, UserInfo } from '@newlifex/cube';
@@ -141,8 +148,23 @@ const mfaCode = ref('');
 const mfaActivating = ref(false);
 const mfaDisabling = ref(false);
 
+/** 密码规则提示：读取站点安全策略，避免前端硬编码 */
+const passwordRuleText = computed(() => {
+  const security = config.value?.security;
+  if (security?.passwordComplexity && security.passwordStrength && security.passwordStrength !== '*') return security.passwordStrength;
+  return '不少于 6 位';
+});
+
 // 第三方绑定
 const binds = ref<BindsResult | null>(null);
+const boundProviders = computed(() =>
+  new Set((binds.value?.connects ?? []).filter((item) => item.enable !== false).map((item) => String(item.provider ?? '').toLowerCase())),
+);
+const bindablePlatforms = computed(() =>
+  (binds.value?.oAuthItems ?? []).filter(
+    (item) => item.enable !== false && item.visible !== false && !boundProviders.value.has(String(item.name ?? '').toLowerCase()),
+  ),
+);
 
 async function load() {
   loading.value = true;
@@ -338,6 +360,13 @@ async function unbind(record: Record<string, unknown>) {
   }
 }
 
+/** 绑定第三方平台：由 /Sso/Bind/{provider} 发起授权，回跳回安全设置页 */
+function bind(provider: string) {
+  if (!provider) return;
+  const back = window.location.origin + '/account/security';
+  window.location.href = `/Sso/Bind/${encodeURIComponent(provider)}?r=${encodeURIComponent(back)}`;
+}
+
 async function closeAccount() {
   if (!window.confirm('注销后账号将被禁用且数据不可恢复，确认继续？')) return;
   try {
@@ -421,6 +450,21 @@ onBeforeUnmount(() => {
   align-items: center;
   gap: 8px;
   flex-wrap: wrap;
+}
+.bind-platform {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 2px 6px;
+  border: 1px solid var(--td-component-border);
+  border-radius: var(--td-radius-default, 3px);
+  font-size: 13px;
+}
+.security-hint {
+  margin: 8px 0 0;
+  font-size: 12px;
+  color: var(--td-text-color-placeholder);
+  word-break: break-all;
 }
 .bind-label {
   color: var(--td-text-color-placeholder);

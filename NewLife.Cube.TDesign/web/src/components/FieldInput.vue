@@ -1,3 +1,8 @@
+<!--
+  字段控件：按共享包 resolveWidget 的结果渲染，不在皮肤里写 type switch。
+  覆盖文本/大文本/布尔/数字/日期/时间/下拉/多选/密码/LOV/地区/时长/文件/图片/
+  富文本/Markdown/Json/颜色/图标/Map；上传带类型与大小提示。
+-->
 <template>
   <!-- 地区级联（ItemType=area/area1~4）：按层级渲染多级下拉，提交最后一级编号 -->
   <div v-if="wt === 'area'" class="field-area">
@@ -5,13 +10,13 @@
       v-for="(levelOptions, level) in areaOptions"
       :key="level"
       :value="areaPath[level] ?? ''"
+      :options="levelOptions.map((opt) => ({ label: opt.name, value: opt.id }))"
       clearable
+      :disabled="disabled"
       style="width: 100%; margin-bottom: 4px"
       :placeholder="level === 0 ? '请选择省份' : '请选择下级'"
       @change="(v: any) => onAreaChange(level, v)"
-    >
-      <t-option v-for="opt in levelOptions" :key="opt.id" :value="opt.id" :label="opt.name" />
-    </t-select>
+    />
   </div>
 
   <!-- 时长（ItemType=TimeSpan）：时:分:秒，对外仍是原始存储值 -->
@@ -24,19 +29,36 @@
       :max="part.max"
       :decimal-places="part.precision"
       :placeholder="part.placeholder"
+      :disabled="disabled"
       theme="normal"
       style="width: 88px"
       @change="(v: any) => onSpanChange(index, v)"
     />
   </div>
 
-  <t-switch v-else-if="wt === 'switch'" :value="!!modelValue" @change="(v: any) => emit('update:modelValue', v)" />
+  <t-switch v-else-if="wt === 'switch'" :value="!!modelValue" :disabled="disabled" @change="(v: any) => emit('update:modelValue', v)" />
+
+  <!-- 树选择：字段通过 props.treeOptions 下发层级数据 -->
+  <t-tree-select
+    v-else-if="treeOptions.length"
+    :value="modelValue"
+    :data="treeOptions"
+    :disabled="disabled"
+    clearable
+    filterable
+    :multiple="isMulti"
+    style="width: 100%"
+    :placeholder="'请选择' + label"
+    @change="(v: any) => emit('update:modelValue', v)"
+  />
 
   <t-select
     v-else-if="isSelect"
     :value="selectValue"
     :multiple="isMulti"
+    :disabled="disabled"
     clearable
+    filterable
     style="width: 100%"
     :placeholder="'请选择' + label"
     @change="(v: any) => emit('update:modelValue', normalizeSelectOut(v))"
@@ -48,6 +70,7 @@
     v-else-if="wt === 'number' || wt === 'mapInput'"
     :value="toNumber(modelValue)"
     :decimal-places="wt === 'number' ? precisionOf : 0"
+    :disabled="disabled"
     :placeholder="'请输入' + label"
     theme="normal"
     style="width: 100%"
@@ -59,6 +82,8 @@
     :value="modelValue"
     enable-time-picker
     clearable
+    :disabled="disabled"
+    value-type="YYYY-MM-DD HH:mm:ss"
     style="width: 100%"
     :placeholder="'请选择' + label"
     @change="(v: any) => emit('update:modelValue', v ?? '')"
@@ -68,6 +93,8 @@
     v-else-if="wt === 'date'"
     :value="modelValue"
     clearable
+    :disabled="disabled"
+    value-type="YYYY-MM-DD"
     style="width: 100%"
     :placeholder="'请选择' + label"
     @change="(v: any) => emit('update:modelValue', v ?? '')"
@@ -77,14 +104,121 @@
     v-else-if="wt === 'time'"
     :value="modelValue"
     clearable
+    :disabled="disabled"
     style="width: 100%"
     :placeholder="'请选择' + label"
     @change="(v: any) => emit('update:modelValue', v ?? '')"
   />
 
+  <t-color-picker
+    v-else-if="wt === 'color'"
+    :value="String(modelValue ?? '')"
+    :disabled="disabled"
+    format="HEX"
+    style="width: 100%"
+    @change="(v: string) => emit('update:modelValue', v)"
+  />
+
+  <t-select
+    v-else-if="wt === 'icon'"
+    :value="modelValue ?? ''"
+    :disabled="disabled"
+    clearable
+    filterable
+    style="width: 100%"
+    placeholder="请选择图标"
+    @change="(v: any) => emit('update:modelValue', v ?? '')"
+  >
+    <t-option v-for="name in iconOptions()" :key="name" :value="name" :label="name">
+      <span class="field-icon-option">
+        <component :is="resolveIconComponent(name)" v-if="resolveIconComponent(name)" />
+        <span>{{ name }}</span>
+      </span>
+    </t-option>
+  </t-select>
+
+  <!-- Markdown：编辑 / 预览 -->
+  <div v-else-if="wt === 'markdown'" class="field-editor">
+    <t-radio-group v-model="editorMode" variant="default-filled" size="small" class="editor-tabs">
+      <t-radio-button value="edit">编辑</t-radio-button>
+      <t-radio-button value="preview">预览</t-radio-button>
+    </t-radio-group>
+    <t-textarea
+      v-if="editorMode === 'edit'"
+      :value="modelValue ?? ''"
+      :disabled="disabled"
+      :autosize="{ minRows: 4 }"
+      placeholder="支持 Markdown，# 标题、**粗体**、- 列表、```代码块```"
+      @change="(v: any) => emit('update:modelValue', v)"
+    />
+    <div v-else class="editor-preview" v-html="renderAiMarkdown(String(modelValue ?? ''))"></div>
+  </div>
+
+  <!-- 富文本：文本编辑 + 安全预览 -->
+  <div v-else-if="wt === 'html'" class="field-editor">
+    <t-radio-group v-model="editorMode" variant="default-filled" size="small" class="editor-tabs">
+      <t-radio-button value="edit">HTML</t-radio-button>
+      <t-radio-button value="preview">预览</t-radio-button>
+    </t-radio-group>
+    <t-textarea
+      v-if="editorMode === 'edit'"
+      :value="modelValue ?? ''"
+      :disabled="disabled"
+      :autosize="{ minRows: 4 }"
+      placeholder="请输入 HTML 片段，预览会过滤脚本与事件属性"
+      @change="(v: any) => emit('update:modelValue', v)"
+    />
+    <div v-else class="editor-preview" v-html="sanitizeHtml(modelValue)"></div>
+  </div>
+
+  <!-- Json：编辑 / 格式化 -->
+  <div v-else-if="wt === 'json'" class="field-editor">
+    <t-textarea
+      :value="modelValue ?? ''"
+      :disabled="disabled"
+      :autosize="{ minRows: 4 }"
+      placeholder="请输入合法 JSON"
+      @change="(v: any) => emit('update:modelValue', v)"
+    />
+    <t-space class="editor-actions">
+      <t-link theme="primary" @click="formatJson">格式化</t-link>
+      <span v-if="jsonError" class="field-json-error">{{ jsonError }}</span>
+    </t-space>
+  </div>
+
+  <!-- 图片：预览 + 上传 + 删除 -->
+  <div v-else-if="wt === 'image'" class="field-media">
+    <img v-if="modelValue" :src="String(modelValue)" alt="" class="field-image__preview" />
+    <div class="field-media__body">
+      <t-input :value="modelValue ?? ''" :disabled="disabled" placeholder="图片地址" @change="(v: any) => emit('update:modelValue', v)" />
+      <div class="field-media__actions">
+        <t-button v-if="canUpload" variant="outline" size="small" :loading="uploading" @click="chooseFile">上传</t-button>
+        <t-link v-if="modelValue" :href="String(modelValue)" target="_blank" rel="noopener noreferrer">打开</t-link>
+        <t-link v-if="modelValue && !disabled" theme="danger" @click="emit('update:modelValue', '')">删除</t-link>
+        <span class="field-upload-hint">{{ uploadHint }}</span>
+      </div>
+    </div>
+  </div>
+
+  <!-- 附件：下载 / 上传 / 删除 -->
+  <div v-else-if="wt === 'file'" class="field-media">
+    <div class="field-media__body">
+      <t-input :value="modelValue ?? ''" :disabled="disabled" placeholder="附件地址" @change="(v: any) => emit('update:modelValue', v)" />
+      <div class="field-media__actions">
+        <t-button v-if="canUpload" variant="outline" size="small" :loading="uploading" @click="chooseFile">上传</t-button>
+        <t-link v-if="modelValue" :href="String(modelValue)" target="_blank" rel="noopener noreferrer">下载</t-link>
+        <t-link v-if="modelValue && !disabled" theme="danger" @click="emit('update:modelValue', '')">删除</t-link>
+        <span class="field-upload-hint">{{ uploadHint }}</span>
+      </div>
+    </div>
+  </div>
+
+  <span v-else-if="wt === 'readonly'" class="field-readonly">{{ modelValue ?? '-' }}</span>
+
   <t-textarea
     v-else-if="isTextarea"
     :value="modelValue ?? ''"
+    :disabled="disabled"
     :placeholder="'请输入' + label"
     :autosize="{ minRows: 3 }"
     @change="(v: any) => emit('update:modelValue', v)"
@@ -94,44 +228,21 @@
     v-else-if="wt === 'password'"
     type="password"
     :value="modelValue ?? ''"
+    :disabled="disabled"
     :placeholder="'请输入' + label"
     @change="(v: any) => emit('update:modelValue', v)"
   />
-
-  <t-input
-    v-else-if="wt === 'color'"
-    :value="modelValue ?? ''"
-    placeholder="请输入颜色值，如 #0052d9"
-    @change="(v: any) => emit('update:modelValue', v)"
-  >
-    <template #prefix-icon>
-      <span class="field-color-dot" :style="{ background: modelValue || '#000000' }" />
-    </template>
-  </t-input>
-
-  <!-- 图片 / 附件：支持上传与地址手填 -->
-  <div v-else-if="wt === 'image'" class="field-image">
-    <img v-if="modelValue" :src="modelValue" alt="" class="field-image__preview" />
-    <t-input :value="modelValue ?? ''" placeholder="图片地址" @change="(v: any) => emit('update:modelValue', v)" />
-    <t-button v-if="canUpload" variant="outline" :loading="uploading" @click="chooseFile">上传</t-button>
-  </div>
-
-  <div v-else-if="wt === 'file'" class="field-file">
-    <t-input :value="modelValue ?? ''" placeholder="附件地址" @change="(v: any) => emit('update:modelValue', v)" />
-    <t-button v-if="canUpload" variant="outline" :loading="uploading" @click="chooseFile">上传</t-button>
-  </div>
-
-  <span v-else-if="wt === 'readonly'" class="field-readonly">{{ modelValue ?? '-' }}</span>
 
   <t-input
     v-else
     :value="modelValue ?? ''"
     :type="inputType"
+    :disabled="disabled"
     :placeholder="'请输入' + label"
     @change="(v: any) => emit('update:modelValue', v)"
   />
 
-  <input ref="fileInput" type="file" class="hidden-input" @change="onFileChange" />
+  <input ref="fileInput" type="file" class="hidden-input" :accept="accept" @change="onFileChange" />
 </template>
 
 <script setup lang="ts">
@@ -146,7 +257,11 @@ import {
   timeSpanUnitOfDescription,
 } from '@newlifex/cube';
 import { api } from '@/api';
+import { renderAiMarkdown } from '@/utils/aiMarkdown';
+import { resolveIconComponent } from '@/utils/icons';
+import { iconOptions } from '@/utils/icons';
 import { createLovLoader, type LovOption } from '@/utils/lov';
+import { sanitizeHtml, validateUpload } from '@/utils/sanitize';
 
 const props = defineProps<{
   field: DataField;
@@ -164,10 +279,16 @@ const emit = defineEmits<{ 'update:modelValue': [v: any] }>();
 const mapping = computed(() => resolveWidget(props.field));
 const wt = computed(() => mapping.value.widget);
 const label = computed(() => props.field.displayName || props.field.name);
+const editorMode = ref<'edit' | 'preview'>('edit');
+const jsonError = ref('');
 
 const isSelect = computed(() => ['select', 'lov', 'lovMulti', 'mapSelect'].includes(wt.value));
 const isMulti = computed(() => wt.value === 'lovMulti' || !!mapping.value.props?.multiple);
-const isTextarea = computed(() => ['textarea', 'html', 'markdown', 'code', 'json'].includes(wt.value));
+const isTextarea = computed(() => ['textarea', 'code'].includes(wt.value));
+const treeOptions = computed(() => {
+  const raw = props.field.props?.treeOptions;
+  return Array.isArray(raw) ? (raw as Array<Record<string, unknown>>) : [];
+});
 
 const inputType = computed(() => {
   switch (wt.value) {
@@ -188,6 +309,16 @@ const precisionOf = computed(() => Number(mapping.value.props?.precision ?? prop
 const fileInput = ref<HTMLInputElement | null>(null);
 const uploading = ref(false);
 const canUpload = computed(() => (wt.value === 'image' || wt.value === 'file') && !!props.uploadType && !props.disabled);
+const accept = computed(() => {
+  const custom = props.field.props?.accept;
+  if (typeof custom === 'string' && custom) return custom;
+  return wt.value === 'image' ? 'image/*' : '';
+});
+const uploadHint = computed(() => {
+  const maxMb = Number(props.field.props?.maxSizeMb ?? 10) || 10;
+  const type = wt.value === 'image' ? '图片' : '附件';
+  return `${type}不超过 ${maxMb} MB${accept.value ? `，支持 ${accept.value}` : ''}`;
+});
 
 function chooseFile() {
   fileInput.value?.click();
@@ -198,6 +329,11 @@ async function onFileChange(event: Event) {
   const file = input.files?.[0];
   input.value = '';
   if (!file || !props.uploadType) return;
+  const ruleError = validateUpload(file, { accept: accept.value, maxSizeMb: Number(props.field.props?.maxSizeMb ?? 10) });
+  if (ruleError) {
+    MessagePlugin.warning(ruleError);
+    return;
+  }
   uploading.value = true;
   try {
     const res = await api.page.uploadFile(props.uploadType, file, {
@@ -227,7 +363,7 @@ const options = computed(() => {
 });
 
 // ── 值集（LOV）：无本地字典时按 lovCode 异步加载 ──
-const lovLoader = createLovLoader(api.client as any);
+const lovLoader = createLovLoader(api.client as never);
 const lovOptions = ref<LovOption[]>([]);
 
 watch(
@@ -297,6 +433,19 @@ function onSpanChange(index: number, v: any) {
   emit('update:modelValue', joinTimeSpan(next, spanUnit.value));
 }
 
+// ── Json 格式化 ──
+function formatJson() {
+  jsonError.value = '';
+  try {
+    const text = String(props.modelValue ?? '').trim();
+    if (!text) return;
+    const parsed = JSON.parse(text);
+    emit('update:modelValue', JSON.stringify(parsed, null, 2));
+  } catch (ex) {
+    jsonError.value = ex instanceof Error ? ex.message : '不是合法 JSON';
+  }
+}
+
 // ── 地区级联 ──
 const areaOptions = ref<AreaOption[][]>([]);
 const areaPath = ref<number[]>([]);
@@ -339,40 +488,80 @@ watch(
   gap: 6px;
 }
 
-.field-color-dot {
-  display: inline-block;
-  width: 14px;
-  height: 14px;
-  border-radius: 3px;
-  border: 1px solid var(--td-component-border);
-}
-
 .field-readonly {
   color: var(--td-text-color-secondary);
 }
 
-.field-image {
+.field-media {
   display: flex;
-  align-items: center;
+  align-items: flex-start;
   gap: 8px;
   width: 100%;
 }
 
-.field-file {
+.field-media__body {
+  flex: 1;
+  min-width: 0;
+}
+
+.field-media__actions {
   display: flex;
   align-items: center;
   gap: 8px;
-  width: 100%;
+  margin-top: 4px;
+  flex-wrap: wrap;
 }
 
-.hidden-input {
-  display: none;
+.field-upload-hint {
+  font-size: 12px;
+  color: var(--td-text-color-placeholder);
 }
 
 .field-image__preview {
   max-width: 72px;
   max-height: 72px;
-  border-radius: 4px;
+  border-radius: var(--td-radius-default, 3px);
   border: 1px solid var(--td-component-border);
+  object-fit: contain;
+}
+
+.field-editor {
+  width: 100%;
+}
+
+.editor-tabs {
+  margin-bottom: 6px;
+}
+
+.editor-preview {
+  min-height: 80px;
+  max-height: 280px;
+  overflow: auto;
+  padding: 8px 12px;
+  border: 1px solid var(--td-component-border);
+  border-radius: var(--td-radius-default, 3px);
+  background: var(--td-bg-color-container);
+  font-size: 13px;
+  line-height: 1.6;
+  word-break: break-word;
+}
+
+.editor-actions {
+  margin-top: 4px;
+}
+
+.field-json-error {
+  font-size: 12px;
+  color: var(--td-error-color);
+}
+
+.field-icon-option {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.hidden-input {
+  display: none;
 }
 </style>

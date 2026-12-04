@@ -15,11 +15,21 @@
             <t-checkbox :checked="!hidden.has(item.name.toLowerCase())" @change="(v: any) => toggle(item.name, !!v)">
               {{ item.header || item.displayName || item.name }}
             </t-checkbox>
-            <t-space size="4px">
-              <t-button size="small" variant="text" :disabled="index === 0" @click="move(index, -1)">
+            <t-space size="4px" class="column-tools">
+              <t-select
+                size="small"
+                :value="fixedOf(item.name) || ''"
+                class="fixed-select"
+                @change="(v: any) => setFixed(item.name, v)"
+              >
+                <t-option value="" label="不固定" />
+                <t-option value="left" label="左固定" />
+                <t-option value="right" label="右固定" />
+              </t-select>
+              <t-button size="small" variant="text" :disabled="index === 0" aria-label="上移" @click="move(index, -1)">
                 <template #icon><chevron-up-icon /></template>
               </t-button>
-              <t-button size="small" variant="text" :disabled="index === orderedFields.length - 1" @click="move(index, 1)">
+              <t-button size="small" variant="text" :disabled="index === orderedFields.length - 1" aria-label="下移" @click="move(index, 1)">
                 <template #icon><chevron-down-icon /></template>
               </t-button>
             </t-space>
@@ -48,6 +58,7 @@ const emit = defineEmits<{
 
 const names = ref<string[]>([]);
 const hidden = ref<Set<string>>(new Set());
+const fixed = ref<Record<string, 'left' | 'right'>>({});
 
 function syncFromPrefs() {
   const order = prefs.value.order?.length ? prefs.value.order : props.fields.map((field) => field.name);
@@ -68,6 +79,14 @@ function syncFromPrefs() {
     if (field.visible === false && !(prefs.value.order ?? []).length) nextHidden.add(field.name.toLowerCase());
   }
   hidden.value = nextHidden;
+  const nextFixed: Record<string, 'left' | 'right'> = {};
+  for (const [key, value] of Object.entries(prefs.value.fixed ?? {})) {
+    if (value === 'left' || value === 'right') nextFixed[key] = value;
+  }
+  for (const field of props.fields) {
+    if (field.fixed === 'left' || field.fixed === 'right') nextFixed[field.name] = field.fixed;
+  }
+  fixed.value = nextFixed;
 }
 
 watch(() => props.fields, syncFromPrefs, { immediate: true, deep: false });
@@ -81,8 +100,25 @@ const orderedFields = computed(() => {
 function publish() {
   const orders = orderedFields.value.map((field) => field.name);
   const hiddenNames = orderedFields.value.filter((field) => hidden.value.has(field.name.toLowerCase())).map((field) => field.name);
-  const next: ColumnPrefs = { order: orders, hidden: hiddenNames };
+  const fixedMap: Record<string, 'left' | 'right'> = {};
+  for (const field of orderedFields.value) {
+    const value = fixed.value[field.name];
+    if (value === 'left' || value === 'right') fixedMap[field.name] = value;
+  }
+  const next: ColumnPrefs = { order: orders, hidden: hiddenNames, fixed: fixedMap };
   emit('change', next);
+}
+
+function fixedOf(name: string): 'left' | 'right' | '' {
+  return fixed.value[name] ?? '';
+}
+
+function setFixed(name: string, value: unknown) {
+  const next = { ...fixed.value };
+  if (value === 'left' || value === 'right') next[name] = value;
+  else delete next[name];
+  fixed.value = next;
+  publish();
 }
 
 function toggle(name: string, checked: boolean) {
@@ -106,9 +142,14 @@ function move(index: number, delta: number) {
 function reset() {
   const order = props.fields.map((field) => field.name);
   const defaultHidden = props.fields.filter((field) => field.visible === false).map((field) => field.name);
-  emit('change', { order, hidden: defaultHidden });
+  const defaultFixed: Record<string, 'left' | 'right'> = {};
+  for (const field of props.fields) {
+    if (field.fixed === 'left' || field.fixed === 'right') defaultFixed[field.name] = field.fixed;
+  }
+  emit('change', { order, hidden: defaultHidden, fixed: defaultFixed });
   names.value = order;
   hidden.value = new Set(defaultHidden.map((name) => name.toLowerCase()));
+  fixed.value = defaultFixed;
 }
 
 function onVisibleChange() {
@@ -118,7 +159,13 @@ function onVisibleChange() {
 
 <style scoped>
 .column-setting {
-  width: 260px;
+  width: 320px;
+}
+.column-tools {
+  flex-shrink: 0;
+}
+.fixed-select {
+  width: 86px;
 }
 .column-header {
   display: flex;

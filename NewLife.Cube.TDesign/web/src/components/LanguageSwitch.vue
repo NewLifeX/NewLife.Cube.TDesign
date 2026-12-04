@@ -7,10 +7,10 @@
 </template>
 
 <script setup lang="ts">
-import { computed } from 'vue';
+import { computed, onMounted, watch } from 'vue';
 import { TranslateIcon } from 'tdesign-icons-vue-next';
 import { useAppStore } from '@/stores/app';
-import { loadLanguage, saveLanguage } from '@/utils/language';
+import { applyHtmlLanguage, loadLanguage, saveLanguage } from '@/utils/language';
 
 const appStore = useAppStore();
 
@@ -18,9 +18,19 @@ const language = computed(() => appStore.siteConfig?.language ?? null);
 const locked = computed(() => !!language.value?.locked);
 const options = computed(() => language.value?.options ?? []);
 
+/** 当前语言：用户选择优先，其次服务端解析结果 */
+const currentLanguage = computed(() => loadLanguage() || language.value?.current || language.value?.default || '');
+
+watch(
+  currentLanguage,
+  (value) => applyHtmlLanguage(value),
+  { immediate: true },
+);
+
+onMounted(() => applyHtmlLanguage(currentLanguage.value));
+
 const currentLabel = computed(() => {
-  const saved = loadLanguage();
-  const current = saved || language.value?.current || language.value?.default || '';
+  const current = currentLanguage.value;
   const hit = options.value.find((item) => item.name === current);
   return hit?.nativeName || current || '语言';
 });

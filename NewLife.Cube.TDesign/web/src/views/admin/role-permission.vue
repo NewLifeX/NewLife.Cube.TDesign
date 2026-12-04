@@ -1,0 +1,330 @@
+<!--
+  角色权限树（H-02）：菜单树 × 权限位矩阵，支持父级半选、整列全选与保存权限掩码。
+  数据来自 /api/Admin/Role/PermissionTree，保存走 /api/Admin/Role/SavePermission。
+-->
+<template>
+  <div class="perm-page">
+    <div class="page-head">
+      <div>
+        <h2>角色权限树</h2>
+        <p>勾选菜单可执行的操作位；父级半选表示部分子菜单已授权。保存格式为「资源#权限位」。</p>
+      </div>
+      <t-space>
+        <t-select v-model="roleId" :loading="loadingRoles" class="role-select" placeholder="选择角色" @change="loadTree">
+          <t-option v-for="role in roles" :key="role.id" :value="role.id" :label="role.name" />
+        </t-select>
+        <t-button variant="outline" :loading="loading" @click="loadTree">刷新</t-button>
+        <t-button theme="primary" :loading="saving" :disabled="!roleId || !rows.length" @click="save">保存</t-button>
+      </t-space>
+    </div>
+
+    <t-alert v-if="error" theme="error" :message="error" class="page-alert">
+      <template #operation>
+        <t-button size="small" variant="outline" @click="loadTree">重试</t-button>
+      </template>
+    </t-alert>
+    <t-alert v-if="restrictedTip" theme="warning" :message="restrictedTip" class="page-alert" />
+    <t-alert v-if="savedTip" theme="success" :message="savedTip" class="page-alert" />
+
+    <t-card :bordered="true">
+      <t-loading :loading="loading" size="small" style="width: 100%">
+        <div v-if="!rows.length && !loading" class="empty-wrap">
+          <t-empty description="请选择角色后加载权限树" />
+        </div>
+        <div v-else class="perm-scroll">
+          <table class="perm-table">
+            <thead>
+              <tr>
+                <th class="col-name">菜单</th>
+                <th class="col-all">全选</th>
+                <th v-for="flag in flagDefs" :key="flag.value" class="col-flag">
+                  <div class="flag-head">
+                    <t-checkbox
+                      :checked="columnChecked(flag.value)"
+                      :indeterminate="columnIndeterminate(flag.value)"
+                      @change="(v: any) => toggleColumn(flag.value, !!v)"
+                    />
+                    <span>{{ flag.name }}</span>
+                  </div>
+                </th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr v-for="row in rows" :key="row.id" :class="{ 'is-group': row.depth === 0 }">
+                <td class="col-name">
+                  <span class="node-name" :style="{ paddingLeft: `${row.depth * 18}px` }">
+                    <span v-if="row.depth" class="tree-mark">└</span>
+                    {{ row.displayName || row.name }}
+                  </span>
+                </td>
+                <td class="col-all">
+                  <t-checkbox
+                    :checked="rowChecked(row.id)"
+                    :indeterminate="rowIndeterminate(row.id)"
+                    @change="(v: any) => toggleRow(row, !!v)"
+                  />
+                </td>
+                <td v-for="flag in flagDefs" :key="flag.value" class="col-flag">
+                  <t-checkbox
+                    v-if="hasFlag(row, flag.value)"
+                    :checked="!!state[row.id]?.[flag.value]"
+                    :indeterminate="isPermissionIndeterminate(state, tree, row.id, flag.value)"
+                    @change="(v: any) => setFlag(row.id, flag.value, !!v)"
+                  />
+                  <span v-else class="flag-empty">—</span>
+                </td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </t-loading>
+    </t-card>
+  </div>
+</template>
+
+<script setup lang="ts">
+import { onMounted, ref } from 'vue';
+import { MessagePlugin } from 'tdesign-vue-next';
+import { api } from '@/api';
+import {
+  buildPermissionState,
+  buildPermissionString,
+  collectFlagDefs,
+  flattenPermissionTree,
+  isPermissionIndeterminate,
+  toggleFlagColumn,
+  togglePermission,
+  type FlatPermissionNode,
+  type PermissionFlag,
+  type PermissionNode,
+  type PermissionState,
+} from '@/utils/permission';
+
+interface RoleRow {
+  id: number;
+  name: string;
+}
+
+const roles = ref<RoleRow[]>([]);
+const roleId = ref<number>();
+const tree = ref<PermissionNode[]>([]);
+const rows = ref<FlatPermissionNode[]>([]);
+const flagDefs = ref<PermissionFlag[]>([]);
+const state = ref<PermissionState>({});
+const loadingRoles = ref(false);
+const loading = ref(false);
+const saving = ref(false);
+const error = ref('');
+const savedTip = ref('');
+const restrictedTip = ref('');
+
+async function loadRoles() {
+  loadingRoles.value = true;
+  try {
+    const res = await api.page.getList<RoleRow>('/Admin/Role', { pageIndex: 1, pageSize: 100 });
+    roles.value = (res.data ?? []).filter((role) => role && role.id);
+    if (!roleId.value && roles.value.length) roleId.value = roles.value[0].id;
+  } catch (ex) {
+    error.value = ex instanceof Error ? ex.message : '角色列表加载失败';
+  } finally {
+    loadingRoles.value = false;
+  }
+}
+
+async function loadTree() {
+  if (!roleId.value) return;
+  loading.value = true;
+  error.value = '';
+  savedTip.value = '';
+  restrictedTip.value = '';
+  try {
+    const response = await api.client.request({
+      url: '/Admin/Role/PermissionTree',
+      method: 'GET',
+      params: { roleId: roleId.value },
+    });
+    const body = (response as unknown as { data?: { code?: number; message?: string; data?: { tree?: PermissionNode[] } } }).data;
+    if (body?.code && body.code !== 0) {
+      error.value = body.message || '权限树加载失败';
+      return;
+    }
+    const list = body?.data?.tree ?? [];
+    tree.value = Array.isArray(list) ? list : [];
+    rows.value = flattenPermissionTree(tree.value);
+    flagDefs.value = collectFlagDefs(tree.value);
+    state.value = buildPermissionState(tree.value);
+    if (!tree.value.length) error.value = '该角色没有可配置的菜单，或后端未返回权限树';
+  } catch (ex: unknown) {
+    const status = (ex as { response?: { status?: number } })?.response?.status;
+    error.value = status === 403 ? '没有查看角色权限的权限' : ex instanceof Error ? ex.message : '权限树加载失败';
+  } finally {
+    loading.value = false;
+  }
+}
+
+function hasFlag(row: FlatPermissionNode, value: number): boolean {
+  return (row.flags ?? []).some((flag) => flag.value === value);
+}
+
+function rowChecked(id: number): boolean {
+  const row = rows.value.find((item) => item.id === id);
+  if (!row) return false;
+  const flags = row.flags ?? [];
+  return flags.length > 0 && flags.every((flag) => !!state.value[id]?.[flag.value]);
+}
+
+function rowIndeterminate(id: number): boolean {
+  const row = rows.value.find((item) => item.id === id);
+  if (!row) return false;
+  const flags = row.flags ?? [];
+  const some = flags.some((flag) => !!state.value[id]?.[flag.value]);
+  return some && !rowChecked(id);
+}
+
+function toggleRow(row: FlatPermissionNode, value: boolean) {
+  let next = state.value;
+  for (const flag of row.flags ?? []) next = togglePermission(next, tree.value, row.id, flag.value, value);
+  state.value = next;
+}
+
+function columnChecked(value: number): boolean {
+  const nodes = rows.value.filter((row) => hasFlag(row, value));
+  return nodes.length > 0 && nodes.every((row) => !!state.value[row.id]?.[value]);
+}
+
+function columnIndeterminate(value: number): boolean {
+  const nodes = rows.value.filter((row) => hasFlag(row, value));
+  const some = nodes.some((row) => !!state.value[row.id]?.[value]);
+  return some && !columnChecked(value);
+}
+
+function toggleColumn(value: number, checked: boolean) {
+  state.value = toggleFlagColumn(state.value, tree.value, value, checked);
+}
+
+function setFlag(id: number, value: number, checked: boolean) {
+  state.value = togglePermission(state.value, tree.value, id, value, checked);
+}
+
+async function save() {
+  if (!roleId.value) return;
+  saving.value = true;
+  error.value = '';
+  savedTip.value = '';
+  try {
+    const permission = buildPermissionString(state.value);
+    const response = await api.client.request({
+      url: '/Admin/Role/SavePermission',
+      method: 'POST',
+      data: { roleId: roleId.value, permission },
+    });
+    const body = (response as unknown as { data?: { code?: number; message?: string } }).data;
+    if (body?.code && body.code !== 0) {
+      error.value = body.message || '保存失败';
+      return;
+    }
+    savedTip.value = `已保存 ${roleId.value} 号角色的权限`;
+    MessagePlugin.success('权限已保存');
+    await loadTree();
+  } catch (ex) {
+    error.value = ex instanceof Error ? ex.message : '保存失败';
+    MessagePlugin.error(error.value);
+  } finally {
+    saving.value = false;
+  }
+}
+
+onMounted(async () => {
+  await loadRoles();
+  if (roleId.value) await loadTree();
+});
+</script>
+
+<style scoped>
+.perm-page {
+  max-width: var(--cube-content-max);
+  margin: 0 auto;
+}
+.page-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
+  flex-wrap: wrap;
+  margin-bottom: 16px;
+}
+.page-head h2 {
+  margin: 0 0 4px;
+  font-size: 20px;
+}
+.page-head p {
+  margin: 0;
+  max-width: 760px;
+  color: var(--td-text-color-secondary);
+  font-size: 13px;
+  line-height: 1.6;
+}
+.role-select {
+  width: 220px;
+}
+.page-alert {
+  margin-bottom: 12px;
+}
+.empty-wrap {
+  padding: 32px 0;
+}
+.perm-scroll {
+  max-height: 70vh;
+  overflow: auto;
+}
+.perm-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 13px;
+}
+.perm-table th,
+.perm-table td {
+  padding: 8px 12px;
+  border-bottom: 1px solid var(--td-component-stroke);
+  text-align: left;
+  white-space: nowrap;
+}
+.perm-table thead th {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  background: var(--td-bg-color-secondarycontainer);
+  font-weight: 600;
+}
+.col-name {
+  min-width: 260px;
+}
+.col-all {
+  width: 80px;
+  text-align: center !important;
+}
+.col-flag {
+  width: 110px;
+  text-align: center !important;
+}
+.flag-head {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.node-name {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+.tree-mark {
+  color: var(--td-text-color-placeholder);
+}
+.is-group {
+  background: var(--td-bg-color-container-hover);
+  font-weight: 600;
+}
+.flag-empty {
+  color: var(--td-text-color-placeholder);
+}
+</style>

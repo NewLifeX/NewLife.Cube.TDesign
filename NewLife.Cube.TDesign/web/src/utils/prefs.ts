@@ -12,6 +12,8 @@ export interface ColumnPrefs {
   hidden: string[];
   /** 列顺序（字段名） */
   order: string[];
+  /** 固定列：字段名 → left/right */
+  fixed?: Record<string, 'left' | 'right'>;
 }
 
 const STORAGE_PREFIX = 'cube.tdesign.columns.';
@@ -32,9 +34,16 @@ export function loadColumnPrefs(path: string): ColumnPrefs {
     const raw = store.getItem(STORAGE_PREFIX + path);
     if (!raw) return { hidden: [], order: [] };
     const parsed = JSON.parse(raw) as Partial<ColumnPrefs>;
+    const fixed: Record<string, 'left' | 'right'> = {};
+    if (parsed.fixed && typeof parsed.fixed === 'object') {
+      for (const [key, value] of Object.entries(parsed.fixed)) {
+        if (value === 'left' || value === 'right') fixed[key] = value;
+      }
+    }
     return {
       hidden: Array.isArray(parsed.hidden) ? parsed.hidden.map(String) : [],
       order: Array.isArray(parsed.order) ? parsed.order.map(String) : [],
+      ...(Object.keys(fixed).length ? { fixed } : {}),
     };
   } catch {
     return { hidden: [], order: [] };
@@ -78,6 +87,7 @@ export function applyColumnPrefs(fields: DataField[], prefs: ColumnPrefs): DataF
   let result: DataField[] = fields.map((field) => ({
     ...field,
     visible: field.visible === false ? false : !hidden.has(lower(field.name)),
+    fixed: (prefs.fixed ?? {})[field.name] ?? (prefs.fixed ?? {})[lower(field.name)] ?? field.fixed,
   }));
 
   if (prefs.order?.length) {
@@ -100,9 +110,14 @@ export function applyColumnPrefs(fields: DataField[], prefs: ColumnPrefs): DataF
 /** 由字段列表与隐藏集合构建偏好 */
 export function buildColumnPrefs(fields: DataField[], hiddenNames: string[]): ColumnPrefs {
   const hidden = new Set(hiddenNames.map((name) => name.toLowerCase()));
+  const fixed: Record<string, 'left' | 'right'> = {};
+  for (const field of fields) {
+    if (field.fixed === 'left' || field.fixed === 'right') fixed[field.name] = field.fixed;
+  }
   return {
     hidden: fields.filter((field) => hidden.has(field.name.toLowerCase())).map((field) => field.name),
     order: fields.map((field) => field.name),
+    fixed,
   };
 }
 

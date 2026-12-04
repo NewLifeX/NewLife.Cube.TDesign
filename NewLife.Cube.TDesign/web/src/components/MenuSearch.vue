@@ -45,7 +45,7 @@ import { useRouter } from 'vue-router';
 import { SearchIcon } from 'tdesign-icons-vue-next';
 import type { MenuItem } from '@newlifex/cube';
 import { useUserStore } from '@/stores/user';
-import { flattenMenus, findMenuChain } from '@/utils/menu';
+import { flattenMenus, filterQuickMenus, findMenuChain } from '@/utils/menu';
 import { resolveIconComponent } from '@/utils/icons';
 
 interface SearchEntry {
@@ -54,6 +54,7 @@ interface SearchEntry {
   pinYin: string;
   initials: string;
   icon?: string;
+  name?: string;
 }
 
 const visible = defineModel<boolean>({ default: false });
@@ -65,9 +66,9 @@ const inputRef = ref<{ focus?: () => void } | null>(null);
 
 const entries = computed<SearchEntry[]>(() => {
   const result: SearchEntry[] = [];
-  for (const item of flattenMenus(userStore.menus as MenuItem[])) {
+  for (const item of flattenMenus(filterQuickMenus(userStore.menus as MenuItem[]))) {
     const url = item.url || '';
-    if (!url) continue;
+    if (!url || item.visible === false) continue;
     const chain = findMenuChain(userStore.menus as MenuItem[], url);
     const path = chain.length ? chain.map((node) => node.displayName || node.name).join(' / ') : item.displayName || item.name;
     result.push({
@@ -76,6 +77,7 @@ const entries = computed<SearchEntry[]>(() => {
       pinYin: item.pinYin ?? '',
       initials: item.initials ?? '',
       icon: item.icon,
+      name: item.name,
     });
   }
   return result;
@@ -110,7 +112,7 @@ function activateFirst() {
 }
 
 function iconOf(item: SearchEntry) {
-  return resolveIconComponent(item.icon);
+  return resolveIconComponent(item.icon) ?? resolveIconComponent(item.name);
 }
 </script>
 

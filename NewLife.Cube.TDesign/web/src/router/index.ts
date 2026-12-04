@@ -4,7 +4,7 @@ import { api } from '@/api';
 import { buildLoginLocation, isAuthPath } from '@/utils/redirect';
 
 /** 无需登录即可访问的页面 */
-const PUBLIC_PATHS = ['/login', '/register', '/forgot-password', '/activate', '/403'];
+const PUBLIC_PATHS = ['/login', '/register', '/forgot-password', '/activate', '/403', '/429', '/500'];
 
 const routes: RouteRecordRaw[] = [
   {
@@ -38,6 +38,18 @@ const routes: RouteRecordRaw[] = [
     meta: { title: '没有访问权限' },
   },
   {
+    path: '/429',
+    name: 'TooManyRequests',
+    component: () => import('@/views/error/429.vue'),
+    meta: { title: '操作过于频繁' },
+  },
+  {
+    path: '/500',
+    name: 'ServerError',
+    component: () => import('@/views/error/500.vue'),
+    meta: { title: '服务暂时不可用' },
+  },
+  {
     path: '/',
     component: DefaultLayout,
     redirect: '/home',
@@ -64,6 +76,54 @@ const routes: RouteRecordRaw[] = [
         name: 'Security',
         component: () => import('@/views/account/security.vue'),
         meta: { title: '安全设置' },
+      },
+      {
+        path: 'notify',
+        name: 'Notify',
+        component: () => import('@/views/notify/index.vue'),
+        meta: { title: '消息中心' },
+      },
+      {
+        path: 'admin',
+        name: 'AdminHub',
+        component: () => import('@/views/admin/index.vue'),
+        meta: { title: '系统管理' },
+      },
+      {
+        path: 'admin/role-permission',
+        name: 'RolePermission',
+        component: () => import('@/views/admin/role-permission.vue'),
+        meta: { title: '角色权限树' },
+      },
+      {
+        path: 'admin/user-roles',
+        name: 'UserRoles',
+        component: () => import('@/views/admin/user-roles.vue'),
+        meta: { title: '用户角色分配' },
+      },
+      {
+        path: 'admin/settings',
+        name: 'SettingsCenter',
+        component: () => import('@/views/admin/settings.vue'),
+        meta: { title: '设置中心' },
+      },
+      {
+        path: 'admin/files',
+        name: 'FileManager',
+        component: () => import('@/views/admin/files.vue'),
+        meta: { title: '文件管理' },
+      },
+      {
+        path: 'admin/special',
+        name: 'SpecialPages',
+        component: () => import('@/views/admin/special.vue'),
+        meta: { title: '特殊页入口' },
+      },
+      {
+        path: 'admin/notification-send',
+        name: 'NotificationSend',
+        component: () => import('@/views/admin/notification-send.vue'),
+        meta: { title: '通知发送' },
       },
       {
         path: ':type+',

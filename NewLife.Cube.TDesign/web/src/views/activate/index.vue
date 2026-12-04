@@ -7,11 +7,14 @@
       </div>
 
       <t-loading :loading="linking" size="small" style="width: 100%">
-        <t-result v-if="linkResult" :theme="linkResult.success ? 'success' : 'error'" :title="linkResult.title" :description="linkResult.subtitle">
-          <template #extra>
-            <t-button theme="primary" @click="router.push('/login')">去登录</t-button>
-          </template>
-        </t-result>
+        <StatusPage
+          v-if="linkResult"
+          :code="linkResult.success ? 'OK' : '!'"
+          :title="linkResult.title"
+          :description="linkResult.subtitle"
+        >
+          <t-button theme="primary" @click="router.push('/login')">去登录</t-button>
+        </StatusPage>
 
         <template v-else>
           <t-alert v-if="message" :theme="success ? 'success' : 'error'" :message="message" class="activate-alert" />
@@ -53,6 +56,7 @@ import { useRoute, useRouter } from 'vue-router';
 import { MessagePlugin } from 'tdesign-vue-next';
 import type { SiteConfig } from '@newlifex/cube';
 import { api } from '@/api';
+import StatusPage from '@/components/StatusPage.vue';
 
 const route = useRoute();
 const router = useRouter();

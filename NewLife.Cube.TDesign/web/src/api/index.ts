@@ -3,15 +3,56 @@
  *
  * 服务端按 Accept-Language 解析菜单、元数据与运行时消息语言；
  * 实体接口与服务接口共用同一份附加请求头。
+ *
+ * 401：清理令牌并带 redirect 跳登录（登录页自身不跳，避免循环）。
+ * 403/429/5xx：统一 toast；429 提示稍后重试，页面按需自行展示倒计时。
  */
+import { MessagePlugin } from 'tdesign-vue-next';
 import { createCubeApi } from '@newlifex/cube';
 import { languageHeaders } from '@/utils/language';
 import { tenantHeaders } from '@/utils/tenant';
+import { isAuthPath } from '@/utils/redirect';
+
+let lastErrorAt = 0;
+let lastErrorText = '';
+
+/** 同一提示 2 秒内去重，避免多请求并发时重复弹窗 */
+function notifyError(message: string) {
+  const now = Date.now();
+  if (message === lastErrorText && now - lastErrorAt < 2000) return;
+  lastErrorAt = now;
+  lastErrorText = message;
+  MessagePlugin.error(message);
+}
 
 export const api = createCubeApi({
   baseURL: '',
   // 服务端按 Accept-Language 解析菜单/元数据/消息语言；X-Tenant 传递多租户编码
   additionalRequestHeaders: () => ({ ...languageHeaders(), ...tenantHeaders() }),
+  onUnauthorized: () => {
+    if (typeof window === 'undefined') return;
+    const path = window.location.pathname || '';
+    if (isAuthPath(path)) return;
+    const redirect = encodeURIComponent(path + window.location.search + window.location.hash);
+    window.location.assign(`/login?redirect=${redirect}`);
+  },
+  onResponseError: (info) => {
+    if (info.status === 403) {
+      notifyError('没有权限执行该操作');
+      return;
+    }
+    if (info.status === 429) {
+      notifyError('操作过于频繁，请稍后重试');
+      return;
+    }
+    if (info.isNetwork) {
+      notifyError('网络连接失败，请检查网络后重试');
+      return;
+    }
+    if (info.status && info.status >= 500) {
+      notifyError(info.message || '服务暂时不可用，请稍后重试');
+    }
+  },
 });
 
 export default api;

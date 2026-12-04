@@ -66,6 +66,11 @@ describe('formatDateTime', () => {
     expect(formatDateTime('not-a-date')).toBe('not-a-date');
   });
 
+  it('未赋值日期不展示', () => {
+    expect(formatDateTime('0001-01-01T00:00:00')).toBe('');
+    expect(formatFieldValue(field({ typeName: 'DateTime', name: 'LastLogin' }), '0001-01-01 00:00:00')).toBe('');
+  });
+
   it('时间戳格式化', () => {
     const date = new Date(2026, 0, 2, 3, 4, 5);
     expect(formatDateTime(date.getTime())).toBe('2026-01-02 03:04:05');

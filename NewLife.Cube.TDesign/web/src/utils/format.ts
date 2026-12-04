@@ -50,6 +50,8 @@ export function formatDateTime(value: unknown, withTime = true): string {
   // 已是常见格式时只做裁剪，避免时区转换改变显示值
   const match = /^(\d{4})-(\d{2})-(\d{2})(?:[T\s](\d{2}):(\d{2})(?::(\d{2}))?)?/.exec(text);
   if (match) {
+    // 未赋值时间（0001-01-01）不展示，避免列表出现无意义的最小日期
+    if (match[1] === '0001' && match[2] === '01' && match[3] === '01') return '';
     const date = `${match[1]}-${match[2]}-${match[3]}`;
     if (!withTime) return date;
     const time = `${match[4] ?? '00'}:${match[5] ?? '00'}:${match[6] ?? '00'}`;
@@ -70,14 +72,70 @@ export function formatTimeSpan(field: DataField, value: unknown): string {
   return `${pad(parts.hours)}:${pad(parts.minutes)}:${seconds}`;
 }
 
-/** 数字展示：Decimal 按 scale 补齐小数位，其余转字符串 */
+/** 数字展示：Decimal 按 scale 补齐小数位，整数加千分位 */
 export function formatNumber(field: DataField, value: unknown): string {
   if (value === null || value === undefined || value === '') return '';
   const n = Number(value);
   if (!Number.isFinite(n)) return String(value);
   const type = (field.typeName ?? '').toLowerCase();
   if (type === 'decimal' && field.scale && field.scale > 0) return n.toFixed(field.scale);
+  if (Number.isInteger(n)) return n.toLocaleString('zh-CN');
   return String(n);
+}
+
+/** 百分比：值已是百分数（12.5 → 12.5%）；`percent01` 约定 0.125 → 12.5% */
+export function formatPercent(field: DataField, value: unknown): string {
+  const n = Number(value);
+  if (!Number.isFinite(n)) return String(value ?? '');
+  const itemType = (field.itemType ?? '').toLowerCase();
+  const ratio = itemType.includes('01') || itemType === 'rate';
+  const number = ratio ? n * 100 : n;
+  const digits = field.scale && field.scale > 0 ? field.scale : 2;
+  return `${number.toFixed(digits).replace(/\.?0+$/, '')}%`;
+}
+
+/** 金额：¥ + 千分位 + 两位小数 */
+export function formatMoney(field: DataField, value: unknown): string {
+  const n = Number(value);
+  if (!Number.isFinite(n)) return String(value ?? '');
+  const digits = field.scale && field.scale > 0 ? field.scale : 2;
+  return `¥${n.toLocaleString('zh-CN', { minimumFractionDigits: digits, maximumFractionDigits: digits })}`;
+}
+
+/** 容量：按 1024 进制换算到 KB/MB/GB/TB */
+export function formatCapacity(value: unknown): string {
+  const n = Number(value);
+  if (!Number.isFinite(n)) return String(value ?? '');
+  const units = ['B', 'KB', 'MB', 'GB', 'TB'];
+  let size = Math.abs(n);
+  let index = 0;
+  while (size >= 1024 && index < units.length - 1) {
+    size /= 1024;
+    index += 1;
+  }
+  return `${n < 0 ? '-' : ''}${size.toFixed(index === 0 ? 0 : 2)} ${units[index]}`;
+}
+
+/** IP 地址只做去空白，归属地由单元格 title 展示 */
+export function formatIp(value: unknown): string {
+  return String(value ?? '').trim();
+}
+
+/** 密码掩码：列表不回显任何内容 */
+export function formatPassword(): string {
+  return '******';
+}
+
+/** Markdown 摘要：去掉常见标记后截断 */
+export function markdownToText(value: unknown, maxLength = 160): string {
+  const text = String(value ?? '')
+    .replace(/```[\s\S]*?```/g, ' ')
+    .replace(/!\[[^\]]*\]\([^)]*\)/g, ' ')
+    .replace(/\[([^\]]*)\]\([^)]*\)/g, '$1')
+    .replace(/[#>*_~`|-]/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+  return text.length > maxLength ? `${text.slice(0, maxLength)}…` : text;
 }
 
 /** 多值拆分：逗号串 / 数组 / JSON 数组 */
@@ -133,7 +191,18 @@ export function jsonPreview(value: unknown, maxLength = 120): string {
 export function formatFieldValue(field: DataField, value: unknown): string {
   if (value === null || value === undefined || value === '') return '';
 
+  const itemType = (field.itemType ?? '').trim().toLowerCase();
+  const typeName = (field.typeName ?? '').toLowerCase();
+  if (itemType === 'password' || typeName === 'password') return formatPassword();
+  if (itemType === 'percent' || itemType === 'percentage' || itemType === 'rate' || itemType === 'percent01') return formatPercent(field, value);
+  if (itemType === 'money' || itemType === 'currency' || itemType === 'amount') return formatMoney(field, value);
+  if (itemType === 'gmk' || itemType === 'capacity' || itemType === 'filesize') return formatCapacity(value);
+  if (itemType === 'ip' || itemType === 'ipaddress') return formatIp(value);
+  if (itemType === 'markdown' || itemType === 'md') return markdownToText(value);
+  if (itemType.startsWith('area')) return String(value);
+
   const widget = resolveWidget(field).widget;
+  if (widget === 'password') return formatPassword();
   if (widget === 'switch') return value === true || value === 'true' || value === 1 || value === '1' ? '是' : '否';
   if (widget === 'datetime') return formatDateTime(value, true);
   if (widget === 'date') return formatDateTime(value, false);
@@ -167,7 +236,8 @@ export function resolveFieldLink(
     const value = getFieldValue(record, key);
     return value === undefined || value === null ? '' : String(value);
   }) : '';
-  const text = rawText || formatFieldValue(field, rawFieldValue(record, field));
+  // 虚拟列没有行值也没有 text 时回退列名，避免整列只剩链接地址而失去语义
+  const text = rawText || formatFieldValue(field, rawFieldValue(record, field)) || String(field.displayName ?? '');
   const target = field.target === '_blank' ? '_blank' : '_self';
   return { href, text, target };
 }
@@ -197,4 +267,115 @@ export function isIconField(field: DataField): boolean {
 /** 统计行数值：直接格式化，空列返回空串 */
 export function formatStatValue(field: DataField, value: unknown): string {
   return formatFieldValue(field, value);
+}
+
+/** ItemType 小写 */
+function itemTypeOf(field: DataField): string {
+  return (field.itemType ?? '').trim().toLowerCase();
+}
+
+/** 布尔字段 */
+export function isBoolField(field: DataField): boolean {
+  return itemTypeOf(field) === 'bool' || itemTypeOf(field) === 'boolean' || (field.typeName ?? '').toLowerCase() === 'boolean';
+}
+
+/** 百分比字段 */
+export function isPercentField(field: DataField): boolean {
+  const itemType = itemTypeOf(field);
+  return ['percent', 'percentage', 'rate', 'percent01'].includes(itemType);
+}
+
+/** 金额字段 */
+export function isMoneyField(field: DataField): boolean {
+  return ['money', 'currency', 'amount'].includes(itemTypeOf(field));
+}
+
+/** 容量字段 */
+export function isCapacityField(field: DataField): boolean {
+  return ['gmk', 'capacity', 'filesize'].includes(itemTypeOf(field));
+}
+
+/** IP 字段 */
+export function isIpField(field: DataField): boolean {
+  return ['ip', 'ipaddress'].includes(itemTypeOf(field));
+}
+
+/** 密码字段 */
+export function isPasswordField(field: DataField): boolean {
+  return itemTypeOf(field) === 'password' || (field.typeName ?? '').toLowerCase() === 'password';
+}
+
+/** 虚拟列 */
+export function isVirtualField(field: DataField): boolean {
+  return field.virtual === true;
+}
+
+/** Markdown 字段 */
+export function isMarkdownField(field: DataField): boolean {
+  return ['markdown', 'md'].includes(itemTypeOf(field));
+}
+
+/** HTML 富文本字段 */
+export function isHtmlField(field: DataField): boolean {
+  return ['html', 'richtext'].includes(itemTypeOf(field));
+}
+
+/** JSON 字段 */
+export function isJsonField(field: DataField): boolean {
+  return ['json', 'code'].includes(itemTypeOf(field));
+}
+
+/** 地区字段 */
+export function isAreaField(field: DataField): boolean {
+  return itemTypeOf(field).startsWith('area');
+}
+
+/** 多选字段 */
+export function isMultiSelectField(field: DataField): boolean {
+  return field.multiple === true || itemTypeOf(field).includes('multiple') || itemTypeOf(field) === 'checkbox';
+}
+
+/** 彩色文字：字段 props.color 或 class=text-* 提供颜色 */
+export function cellColorOf(field: DataField): string {
+  const color = field.props?.color;
+  if (typeof color === 'string' && color) return color;
+  const className = (field.class ?? '').toLowerCase();
+  if (className.includes('text-danger')) return 'var(--td-error-color)';
+  if (className.includes('text-warning')) return 'var(--td-warning-color)';
+  if (className.includes('text-success')) return 'var(--td-success-color)';
+  if (className.includes('text-primary')) return 'var(--td-brand-color)';
+  return '';
+}
+
+/** 单元格额外 class：来自 ListField.class */
+export function cellClassOf(field: DataField): string {
+  return field.class ?? '';
+}
+
+/**
+ * 行底色：字段 `view === 'row-color'` 时按值映射语义色。
+ *
+ * 约定：false/0/停用/禁用/失败 → muted；true/1/启用/正常 → 无底色；
+ * 字符串命中 danger/warning/success/muted 时直接使用。
+ *
+ * @param fields 列表字段
+ * @param row 数据行
+ * @returns 行 class；无匹配返回空串
+ */
+export function resolveRowClass(fields: DataField[], row: Record<string, unknown>): string {
+  const field = fields.find((item) => item.view === 'row-color');
+  if (!field) return '';
+  const value = rawFieldValue(row, field);
+  if (value === false || value === 0 || value === '0') return 'cube-row-muted';
+  const text = String(value ?? '').toLowerCase();
+  if (['danger', 'error', 'urgent'].includes(text)) return 'cube-row-danger';
+  if (['warning', 'warn'].includes(text)) return 'cube-row-warning';
+  if (['success', 'ok', 'enabled'].includes(text)) return 'cube-row-success';
+  if (['muted', 'disabled', '停用', '禁用', '失败', '禁用中'].includes(text)) return 'cube-row-muted';
+  return '';
+}
+
+/** 统计值是否应显示（空串不显示） */
+export function hasStatValue(value: string): boolean {
+  return value !== '';
 }

@@ -48,6 +48,11 @@ export function saveDarkMode(dark: boolean): void {
 export function applyDarkMode(dark: boolean, target?: HTMLElement | null): void {
   const el = target ?? (typeof document !== 'undefined' ? document.documentElement : null);
   if (!el) return;
-  if (dark) el.setAttribute('theme-mode', 'dark');
-  else el.removeAttribute('theme-mode');
+  if (dark) {
+    el.setAttribute('theme-mode', 'dark');
+    el.setAttribute('data-theme', 'dark');
+  } else {
+    el.removeAttribute('theme-mode');
+    el.removeAttribute('data-theme');
+  }
 }

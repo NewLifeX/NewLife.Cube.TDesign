@@ -48,3 +48,44 @@ export async function apiDelete(ctx: APIRequestContext, path: string) {
   const res = await ctx.delete(path);
   return res.ok();
 }
+
+/** 用页面请求上下文删除数据（复用登录态） */
+export async function pageDelete(page: Page, path: string) {
+  const res = await page.request.delete(path);
+  return res.ok();
+}
+
+/** 按关键字查询接口数据（用于断言落库/清理） */
+export async function apiFind(page: Page, path: string, keyword: string) {
+  const res = await page.request.get(path, { params: { pageIndex: 0, pageSize: 100, q: keyword } });
+  expect(res.ok(), `GET ${path} HTTP ${res.status()}`).toBeTruthy();
+  const json = await res.json();
+  expect(json.code, `GET ${path}: ${JSON.stringify(json)}`).toBe(0);
+  return (json.data ?? []) as Array<Record<string, unknown>>;
+}
+
+/** 真实数据行（排除空状态提示行） */
+export function dataRows(page: Page) {
+  return page.locator('.t-table tbody tr').filter({ hasNotText: '暂无数据' }).filter({ hasNotText: '没有匹配的数据' });
+}
+
+/** 搜索区表单项（按标签精确定位） */
+export function searchItem(page: Page, label: string) {
+  return page
+    .locator('.search-bar .t-form__item')
+    .filter({ has: page.locator('.t-form__label label', { hasText: new RegExp(`^${label}$`) }) })
+    .first();
+}
+
+/** 弹窗表单项（按标签定位；必填项 label 不带星号，星号在控件上） */
+export function dialogItem(page: Page, dialog: import('@playwright/test').Locator, label: string) {
+  return dialog
+    .locator('.t-form__item')
+    .filter({ has: page.locator('.t-form__label label', { hasText: new RegExp(`^${label}$`) }) })
+    .first();
+}
+
+/** 弹窗表单项里的文本控件（排除 FieldInput 内置的隐藏文件输入） */
+export function dialogInput(page: Page, dialog: import('@playwright/test').Locator, label: string) {
+  return dialogItem(page, dialog, label).locator('input:not([type="file"])').first();
+}

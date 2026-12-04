@@ -17,7 +17,13 @@
             <t-button v-if="!layoutEditing" variant="outline" @click="startLayoutEdit">编辑布局</t-button>
             <template v-else>
               <t-button variant="outline" :loading="savingLayout" @click="saveLayoutChanges">保存</t-button>
-              <t-button variant="outline" :loading="savingLayout" @click="resetLayoutChanges">重置</t-button>
+              <button
+                type="button"
+                class="t-button t-button--variant-outline t-button--theme-default t-button--shape-rectangle"
+                @click="resetLayoutChanges"
+              >
+                <span class="t-button__text">重置</span>
+              </button>
               <t-button variant="text" @click="cancelLayoutEdit">完成</t-button>
             </template>
             <t-button :loading="loading" variant="outline" @click="reload">刷新</t-button>
@@ -26,6 +32,8 @@
 
         <t-alert v-if="error" class="banner-alert" theme="warning" :message="error" />
         <t-alert v-if="layoutTip" class="banner-alert" theme="info" :message="layoutTip" />
+
+        <AiDiagnose />
 
         <div v-if="layoutEditing && hiddenWidgets.length" class="hidden-widgets">
           <div class="hidden-title">已隐藏的卡片</div>
@@ -37,9 +45,12 @@
         </div>
 
         <t-row v-if="view?.kpis.length" :gutter="[16, 16]" class="kpis">
-          <t-col v-for="kpi in view.kpis" :key="kpi.name" :xs="12" :sm="6" :md="3">
+          <t-col v-for="kpi in view.kpis" :key="kpi.name" :xs="12" :sm="8" :md="kpiCols">
             <t-card :class="['kpi', `kpi-${kpi.color}`]" :bordered="true" hover-shadow @click="openKpi(kpi.url)">
-              <div class="kpi-label">{{ kpi.label }}</div>
+              <div class="kpi-top">
+                <span class="kpi-label">{{ kpi.label }}</span>
+                <span class="kpi-dot" />
+              </div>
               <div class="kpi-value">{{ kpi.value }}</div>
               <div v-if="kpi.trend" class="kpi-trend">{{ kpi.trend }}</div>
             </t-card>
@@ -183,6 +194,7 @@ import {
   type WorkbenchWidgetView,
 } from '@newlifex/cube';
 import { api } from '@/api';
+import AiDiagnose from '@/components/AiDiagnose.vue';
 
 const router = useRouter();
 const loader = createWorkbenchLoader(api);
@@ -208,6 +220,11 @@ const profileLabels = ['登录次数', '最后登录', '登录地址', '注册�
 const view = computed(() => (raw.value ? buildWorkbenchView(raw.value) : null));
 const latestMonitor = computed(() => monitorPoints.value[monitorPoints.value.length - 1] ?? null);
 const chart = computed(() => buildMonitorChart(monitorPoints.value, 320, 120));
+/** KPI 数量不是 4 的整数倍时按 3 列排，避免第二行只剩一两张卡片显得空（t-col 的 md 断点列数） */
+const kpiCols = computed(() => {
+  const count = view.value?.kpis.length ?? 0;
+  return count > 4 && count % 4 !== 0 ? 4 : 3;
+});
 
 const today = computed(() =>
   new Date().toLocaleDateString(undefined, { year: 'numeric', month: 'long', day: 'numeric', weekday: 'long' }),
@@ -230,7 +247,10 @@ async function load(): Promise<void> {
       raw.value = result.data;
       if (!layoutEditing.value) {
         layout.value = await layoutLoader.load();
-        applyLayout(buildWorkbenchView(result.data).widgets);
+        // 后端按布局把隐藏卡片放进 hiddenWidgets；合并后再按布局标记为可恢复，否则保存后无法恢复
+        const data = result.data as WorkbenchData & { hiddenWidgets?: WorkbenchData['widgets'] };
+        const widgets = [...(data.widgets ?? []), ...(data.hiddenWidgets ?? [])];
+        applyLayout(buildWorkbenchView({ ...data, widgets }).widgets);
       }
     } else error.value = result.error || '工作台加载失败';
   } catch (ex) {
@@ -389,8 +409,36 @@ onBeforeUnmount(stopPolling);
 
 .kpi {
   cursor: default;
-  border-left: 3px solid var(--td-brand-color);
+  position: relative;
+  overflow: hidden;
   height: 100%;
+}
+
+.kpi::after {
+  content: '';
+  position: absolute;
+  inset-inline-end: -18px;
+  inset-block-start: -18px;
+  width: 72px;
+  height: 72px;
+  border-radius: 50%;
+  background: rgba(0, 82, 217, 0.08);
+  pointer-events: none;
+}
+
+.kpi-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.kpi-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--td-brand-color, #0052d9);
+  box-shadow: 0 0 0 4px rgba(0, 82, 217, 0.12);
 }
 
 .kpi-label {
@@ -399,39 +447,47 @@ onBeforeUnmount(stopPolling);
 }
 
 .kpi-value {
-  margin-top: 6px;
-  font-size: 26px;
-  font-weight: 600;
+  margin-top: 10px;
+  font-size: 28px;
+  font-weight: 700;
+  line-height: 1.2;
+  font-variant-numeric: tabular-nums;
 }
 
 .kpi-trend {
-  margin-top: 4px;
+  margin-top: 6px;
   font-size: 12px;
   color: var(--td-text-color-secondary);
 }
 
-.kpi-green {
-  border-left-color: var(--td-success-color);
+.kpi-green .kpi-dot {
+  background: var(--td-success-color, #2ba471);
+  box-shadow: 0 0 0 4px rgba(43, 164, 113, 0.12);
 }
 
-.kpi-cyan {
-  border-left-color: var(--td-brand-color-light-active, #0052d9);
+.kpi-cyan .kpi-dot {
+  background: #0594fa;
+  box-shadow: 0 0 0 4px rgba(5, 148, 250, 0.12);
 }
 
-.kpi-orange {
-  border-left-color: var(--td-warning-color);
+.kpi-orange .kpi-dot {
+  background: var(--td-warning-color, #e37318);
+  box-shadow: 0 0 0 4px rgba(227, 115, 24, 0.12);
 }
 
-.kpi-red {
-  border-left-color: var(--td-error-color);
+.kpi-red .kpi-dot {
+  background: var(--td-error-color, #d54941);
+  box-shadow: 0 0 0 4px rgba(213, 73, 65, 0.12);
 }
 
-.kpi-purple {
-  border-left-color: #834ec2;
+.kpi-purple .kpi-dot {
+  background: #834ec2;
+  box-shadow: 0 0 0 4px rgba(131, 78, 194, 0.12);
 }
 
-.kpi-grey {
-  border-left-color: var(--td-gray-color-7, #8d8d8d);
+.kpi-grey .kpi-dot {
+  background: var(--td-gray-color-7, #8d8d8d);
+  box-shadow: 0 0 0 4px rgba(141, 141, 141, 0.12);
 }
 
 .monitor-chart {

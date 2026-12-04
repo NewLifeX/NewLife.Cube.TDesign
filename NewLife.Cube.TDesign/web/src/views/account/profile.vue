@@ -5,11 +5,27 @@
         <template #actions>
           <t-space>
             <t-button variant="outline" @click="router.push('/home')">返回首页</t-button>
+            <t-button variant="outline" @click="router.push('/account/security')">安全设置</t-button>
             <t-button theme="primary" :loading="saving" @click="save">保存</t-button>
           </t-space>
         </template>
 
         <t-alert v-if="error" theme="error" :message="error" class="profile-alert" />
+
+        <div class="summary">
+          <t-descriptions :column="2" bordered size="small">
+            <t-descriptions-item label="角色">{{ summary.roleName || '-' }}</t-descriptions-item>
+            <t-descriptions-item label="状态">
+              <t-tag size="small" :theme="summary.online ? 'success' : 'default'" variant="light">
+                {{ summary.online ? '在线' : '离线' }}
+              </t-tag>
+            </t-descriptions-item>
+            <t-descriptions-item label="登录次数">{{ summary.logins ?? '-' }}</t-descriptions-item>
+            <t-descriptions-item label="上次登录">{{ formatTime(summary.lastLogin) }}</t-descriptions-item>
+            <t-descriptions-item label="上次 IP">{{ summary.lastLoginIP || '-' }}</t-descriptions-item>
+            <t-descriptions-item label="注册时间">{{ formatTime(summary.registerTime) }}</t-descriptions-item>
+          </t-descriptions>
+        </div>
 
         <div class="avatar-block">
           <t-avatar size="72px" :image="form.avatar || undefined">
@@ -91,6 +107,20 @@ const form = reactive({
   registerTime: '',
 });
 
+const summary = reactive({
+  roleName: '',
+  online: false,
+  logins: 0,
+  lastLogin: '',
+  lastLoginIP: '',
+  registerTime: '',
+});
+
+function formatTime(value?: string): string {
+  if (!value || value.startsWith('0001')) return '-';
+  return String(value).replace('T', ' ').slice(0, 19);
+}
+
 function applyUser(info: UserInfo | null | undefined) {
   if (!info) return;
   form.name = info.name ?? '';
@@ -103,6 +133,12 @@ function applyUser(info: UserInfo | null | undefined) {
   form.avatar = info.avatar ?? '';
   form.remark = info.remark ?? '';
   form.registerTime = info.registerTime && !info.registerTime.startsWith('0001') ? String(info.registerTime) : '';
+  summary.roleName = info.roleName ?? '';
+  summary.online = info.online === true;
+  summary.logins = Number(info.logins ?? 0) || 0;
+  summary.lastLogin = info.lastLogin ?? '';
+  summary.lastLoginIP = info.lastLoginIP ?? '';
+  summary.registerTime = info.registerTime ?? '';
 }
 
 async function load() {
@@ -185,6 +221,9 @@ onMounted(load);
 }
 .profile-alert {
   margin-bottom: 12px;
+}
+.summary {
+  margin-bottom: 16px;
 }
 .avatar-block {
   display: flex;

@@ -1,7 +1,11 @@
+<!--
+  查询区：覆盖关键字、布尔、枚举单选/多选、数据源单选/多选、LOV、日期/时间区间、
+  数值区间、时长区间、地区级联与文本；条件多于 4 项时折叠，支持重置。
+-->
 <template>
   <t-card v-if="fields.length" class="search-bar" :bordered="false">
     <t-form :data="model" layout="inline" label-width="auto" @submit="emit('search')">
-      <t-form-item v-for="field in fields" :key="field.name" :label="field.displayName || field.name">
+      <t-form-item v-for="field in visibleFields" :key="field.name" :label="field.displayName || field.name">
         <!-- 关键字 -->
         <t-input
           v-if="isKeywordField(field)"
@@ -13,43 +17,90 @@
           @enter="emit('search')"
         />
 
-        <!-- 日期区间 -->
-        <t-date-range-picker
-          v-else-if="isRangeField(field) && isDateField(field)"
-          :value="rangeValue(field) ?? []"
-          clearable
-          style="width: 260px"
-          @change="(v: any) => setRange(field, v)"
-        />
-
-        <!-- 数值/文本区间 -->
-        <div v-else-if="isRangeField(field)" class="range-group">
-          <t-input
-            :value="textValue(field.name)"
+        <!-- 日期 / 时间区间：起止各一个选择器，避免范围选择器在时间模式下丢起始值 -->
+        <div v-else-if="isRangeField(field) && isDateSearchField(field)" class="range-group search-date">
+          <t-date-picker
+            :value="textValue(field.name) || undefined"
+            :enable-time-picker="isDateTimeSearchField(field)"
+            :value-type="isDateTimeSearchField(field) ? 'YYYY-MM-DD HH:mm:ss' : 'YYYY-MM-DD'"
+            clearable
             placeholder="开始"
-            style="width: 110px"
-            @change="(v: any) => setValue(field.name, v)"
+            class="range-date"
+            @change="(v: any) => setValue(field.name, v ?? '')"
           />
           <span class="range-sep">~</span>
-          <t-input
-            :value="textValue(field.end)"
+          <t-date-picker
+            :value="textValue(field.end) || undefined"
+            :enable-time-picker="isDateTimeSearchField(field)"
+            :value-type="isDateTimeSearchField(field) ? 'YYYY-MM-DD HH:mm:ss' : 'YYYY-MM-DD'"
+            clearable
             placeholder="结束"
-            style="width: 110px"
-            @change="(v: any) => setValue(field.end, v)"
+            class="range-date"
+            @change="(v: any) => setValue(field.end, v ?? '')"
           />
         </div>
 
-        <!-- 枚举 / 布尔 -->
+        <!-- 地区级联 -->
+        <AreaSearchInput
+          v-else-if="isAreaSearchField(field)"
+          :model-value="model[field.name]"
+          :level="areaLevel(field)"
+          @update:model-value="(v) => setValue(field.name, v)"
+        />
+
+        <!-- 布尔：全部 / 是 / 否 -->
+        <t-radio-group
+          v-else-if="isBooleanSearchField(field)"
+          :value="boolValue(field.name)"
+          variant="default-filled"
+          size="small"
+          @change="(v: any) => setValue(field.name, v === '' ? '' : v === 'true')"
+        >
+          <t-radio-button value="">全部</t-radio-button>
+          <t-radio-button value="true">是</t-radio-button>
+          <t-radio-button value="false">否</t-radio-button>
+        </t-radio-group>
+
+        <!-- 枚举 / 数据源 / LOV：单选或多选 -->
         <t-select
           v-else-if="hasOptions(field)"
-          :value="(model[field.name] as any) ?? undefined"
+          :value="selectValue(field)"
+          :multiple="isMultiSearchField(field)"
           clearable
+          filterable
           :placeholder="searchPlaceholder(field)"
-          style="width: 160px"
-          @change="(v: any) => setValue(field.name, v ?? '')"
+          class="search-select"
+          @change="(v: any) => setSelect(field, v)"
         >
+          <t-option v-if="!isMultiSearchField(field)" value="" label="全部" />
           <t-option v-for="opt in optionsOf(field)" :key="String(opt.value)" :value="opt.value as any" :label="opt.label" />
         </t-select>
+
+        <!-- 数值 / 时长区间 -->
+        <div v-else-if="isRangeField(field) && (isNumberSearchField(field) || isTimeSpanSearchField(field))" class="range-group">
+          <t-input-number
+            :value="numberValue(field.name)"
+            :placeholder="isTimeSpanSearchField(field) ? '时长起' : '开始'"
+            theme="normal"
+            class="range-number"
+            @change="(v: any) => setValue(field.name, v ?? '')"
+          />
+          <span class="range-sep">~</span>
+          <t-input-number
+            :value="numberValue(field.end)"
+            :placeholder="isTimeSpanSearchField(field) ? '时长止' : '结束'"
+            theme="normal"
+            class="range-number"
+            @change="(v: any) => setValue(field.end, v ?? '')"
+          />
+        </div>
+
+        <!-- 文本区间 -->
+        <div v-else-if="isRangeField(field)" class="range-group">
+          <t-input :value="textValue(field.name)" placeholder="开始" class="range-text" @change="(v: any) => setValue(field.name, v)" />
+          <span class="range-sep">~</span>
+          <t-input :value="textValue(field.end)" placeholder="结束" class="range-text" @change="(v: any) => setValue(field.end, v)" />
+        </div>
 
         <!-- 其它文本 -->
         <t-input
@@ -57,19 +108,22 @@
           :value="textValue(field.name)"
           :placeholder="searchPlaceholder(field)"
           clearable
-          style="width: 180px"
+          class="search-input"
           @change="(v: any) => setValue(field.name, v)"
           @enter="emit('search')"
         />
       </t-form-item>
 
-      <t-form-item>
+      <t-form-item class="search-actions">
         <t-space>
           <t-button theme="primary" :loading="loading" @click="emit('search')">
             <template #icon><search-icon /></template>
-            搜索
+            查询
           </t-button>
-          <t-button variant="outline" @click="emit('reset')">重置</t-button>
+          <t-button variant="outline" @click="reset">重置</t-button>
+          <t-button v-if="fields.length > COLLAPSE_COUNT" variant="text" @click="expanded = !expanded">
+            {{ expanded ? '收起' : `更多筛选${hiddenActiveCount ? `（${hiddenActiveCount}）` : ''}` }}
+          </t-button>
         </t-space>
       </t-form-item>
     </t-form>
@@ -77,11 +131,27 @@
 </template>
 
 <script setup lang="ts">
+import { computed, onMounted, ref, watch } from 'vue';
 import { SearchIcon } from 'tdesign-icons-vue-next';
 import type { DataField } from '@newlifex/cube';
-import { isKeywordField, isRangeField, searchPlaceholder } from '@/utils/search';
+import { api } from '@/api';
+import AreaSearchInput from '@/components/AreaSearchInput.vue';
+import { createLovLoader, optionsFromDataSource, type LovOption } from '@/utils/lov';
+import {
+  hasOptions,
+  isAreaSearchField,
+  isBooleanSearchField,
+  isDateSearchField,
+  isDateTimeSearchField,
+  isKeywordField,
+  isMultiSearchField,
+  isNumberSearchField,
+  isRangeField,
+  isTimeSpanSearchField,
+  searchPlaceholder,
+} from '@/utils/search';
 
-defineProps<{
+const props = defineProps<{
   fields: DataField[];
   loading?: boolean;
 }>();
@@ -93,46 +163,101 @@ const emit = defineEmits<{
   (e: 'reset'): void;
 }>();
 
+const COLLAPSE_COUNT = 4;
+const expanded = ref(false);
+const lovLoader = createLovLoader(api.client as never);
+const lovOptions = ref<Record<string, LovOption[]>>({});
+
+const visibleFields = computed(() => (expanded.value || props.fields.length <= COLLAPSE_COUNT ? props.fields : props.fields.slice(0, COLLAPSE_COUNT)));
+const hiddenActiveCount = computed(() =>
+  props.fields.slice(COLLAPSE_COUNT).filter((field) => !isEmpty(model.value[field.name])).length,
+);
+
+function isEmpty(value: unknown): boolean {
+  if (value === null || value === undefined) return true;
+  if (typeof value === 'string') return value.trim() === '';
+  if (Array.isArray(value)) return value.length === 0;
+  return false;
+}
+
 function textValue(key: string): string {
   const value = model.value[key];
   return value === null || value === undefined ? '' : String(value);
+}
+
+function numberValue(key: string): number | undefined {
+  const value = model.value[key];
+  if (value === null || value === undefined || value === '') return undefined;
+  const n = Number(value);
+  return Number.isFinite(n) ? n : undefined;
+}
+
+function boolValue(key: string): string {
+  const value = model.value[key];
+  if (value === true || value === 'true') return 'true';
+  if (value === false || value === 'false') return 'false';
+  return '';
+}
+
+function multiValue(key: string): string[] {
+  const value = model.value[key];
+  if (Array.isArray(value)) return value.map(String);
+  if (value === null || value === undefined || value === '') return [];
+  return String(value)
+    .split(',')
+    .map((item) => item.trim())
+    .filter(Boolean);
+}
+
+function selectValue(field: DataField): unknown {
+  return isMultiSearchField(field) ? multiValue(field.name) : (model.value[field.name] ?? '');
 }
 
 function setValue(key: string, value: unknown) {
   model.value[key] = value;
 }
 
-function isDateField(field: DataField): boolean {
-  const type = (field.typeName ?? '').toLowerCase();
-  return type === 'datetime' || type === 'date' || type === 'datetimeoffset';
-}
-
-function hasOptions(field: DataField): boolean {
-  return (field.dataSource && Object.keys(field.dataSource).length > 0) || field.typeName === 'Boolean';
+function setSelect(field: DataField, value: unknown) {
+  if (isMultiSearchField(field)) {
+    const array = Array.isArray(value) ? value : value === '' || value == null ? [] : [value];
+    model.value[field.name] = array.map(String);
+    return;
+  }
+  model.value[field.name] = value ?? '';
 }
 
 function optionsOf(field: DataField): Array<{ value: unknown; label: string }> {
-  if (field.typeName === 'Boolean' && (!field.dataSource || !Object.keys(field.dataSource).length)) {
-    return [
-      { value: true, label: '是' },
-      { value: false, label: '否' },
-    ];
+  const local = optionsFromDataSource(field.dataSource);
+  if (local.length) return local.map((item) => ({ value: item.value, label: item.label }));
+  return (lovOptions.value[field.name] ?? []).map((item) => ({ value: item.value, label: item.label }));
+}
+
+function areaLevel(field: DataField): number {
+  const itemType = (field.itemType ?? '').toLowerCase();
+  const match = /^area([1-4])$/.exec(itemType);
+  return match ? Number(match[1]) : 3;
+}
+
+function reset() {
+  for (const key of Object.keys(model.value)) delete model.value[key];
+  emit('reset');
+}
+
+/** 加载 LOV 选项（本地字典优先，不重复请求） */
+async function loadLovOptions() {
+  for (const field of props.fields) {
+    if (!field.lovCode || (field.dataSource && Object.keys(field.dataSource).length > 0)) continue;
+    if (lovOptions.value[field.name]) continue;
+    try {
+      lovOptions.value[field.name] = await lovLoader.load(field);
+    } catch {
+      lovOptions.value[field.name] = [];
+    }
   }
-  return Object.entries(field.dataSource ?? {}).map(([value, label]) => ({ value, label: String(label) }));
 }
 
-function rangeValue(field: DataField & { end: string }): string[] | undefined {
-  const start = model.value[field.name];
-  const end = model.value[field.end];
-  if (!start && !end) return undefined;
-  return [String(start ?? ''), String(end ?? '')];
-}
-
-function setRange(field: DataField & { end: string }, value: unknown) {
-  const pair = Array.isArray(value) ? value : [];
-  model.value[field.name] = pair[0] ?? '';
-  model.value[field.end] = pair[1] ?? '';
-}
+watch(() => props.fields, () => void loadLovOptions(), { deep: false });
+onMounted(() => void loadLovOptions());
 </script>
 
 <style scoped>
@@ -142,6 +267,18 @@ function setRange(field: DataField & { end: string }, value: unknown) {
 .search-keyword {
   width: 220px;
 }
+.search-input {
+  width: 180px;
+}
+.search-select {
+  width: 180px;
+}
+.search-date {
+  width: 260px;
+}
+.range-date {
+  width: 124px;
+}
 .range-group {
   display: flex;
   align-items: center;
@@ -149,5 +286,14 @@ function setRange(field: DataField & { end: string }, value: unknown) {
 }
 .range-sep {
   color: var(--td-text-color-placeholder);
+}
+.range-number {
+  width: 100px;
+}
+.range-text {
+  width: 110px;
+}
+.search-actions {
+  margin-left: auto;
 }
 </style>
