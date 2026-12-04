@@ -517,7 +517,7 @@ async function sendLoginCode(channel: 'Sms' | 'Mail') {
 
 function oauthLogin(name: string) {
   const redirect = resolveLoginRedirect(route.query.redirect);
-  window.location.href = `/Sso/Login/${name}?r=${encodeURIComponent(window.location.origin + redirect)}`;
+  window.location.href = `/Sso/Login/${name}?source=front-end&redirect_uri=${encodeURIComponent(window.location.origin + redirect)}`;
 }
 
 onBeforeUnmount(() => {

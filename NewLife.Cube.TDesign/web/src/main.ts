@@ -28,3 +28,9 @@ app.use(createPinia());
 app.use(router);
 app.use(TDesign);
 app.mount('#app');
+
+// 路由就绪后再次清理 SSO 回跳片段：首次清理可能被路由导航带回 /home#token=…
+void router.isReady().then(() => {
+  if (!window.location.hash.includes('token=')) return;
+  window.history.replaceState(null, '', window.location.pathname + window.location.search);
+});
