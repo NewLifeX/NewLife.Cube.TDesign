@@ -18,6 +18,11 @@ export function isKeywordField(field: DataField): boolean {
   return field.kind === 'keyword' || name === 'q' || name === 'keyword';
 }
 
+/** 是否大基数关联字段（用户等），需远程模糊选择 */
+export function isUserField(field: DataField): boolean {
+  return (field.itemType ?? '').trim().toLowerCase() === 'user';
+}
+
 /** 是否区间字段 */
 export function isRangeField(field: DataField): field is DataField & { end: string } {
   return field.kind === 'range' && !!field.end;

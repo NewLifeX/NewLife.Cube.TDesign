@@ -6,15 +6,12 @@
   <t-card v-if="fields.length" class="search-bar" :bordered="false">
     <t-form :data="model" layout="inline" label-width="auto" @submit="emit('search')">
       <t-form-item v-for="field in visibleFields" :key="field.name" :label="$t(field.displayName || field.name)">
-        <!-- 关键字 -->
-        <t-input
-          v-if="isKeywordField(field)"
-          :value="textValue(field.name)"
-          :placeholder="$t('请输入关键字')"
-          clearable
-          class="search-keyword"
-          @change="(v: any) => setValue(field.name, v)"
-          @enter="emit('search')"
+        <!-- 用户等大基数关联：远程模糊选择，提交用户编号 -->
+        <UserSearchSelect
+          v-if="isUserField(field)"
+          :model-value="model[field.name] as any"
+          :placeholder="$t('请输入用户名')"
+          @update:model-value="(v: any) => setValue(field.name, v)"
         />
 
         <!-- 日期 / 时间区间：起止各一个选择器，避免范围选择器在时间模式下丢起始值 -->
@@ -116,6 +113,16 @@
 
       <t-form-item class="search-actions">
         <t-space>
+          <!-- 关键字是最后一个查询项：紧邻搜索按钮、无标签 -->
+          <t-input
+            v-if="keywordField"
+            :value="textValue(keywordName)"
+            :placeholder="$t('请输入关键字')"
+            clearable
+            class="search-keyword"
+            @change="(v: any) => setValue(keywordName, v)"
+            @enter="emit('search')"
+          />
           <t-button theme="primary" :loading="loading" @click="emit('search')">
             <template #icon><search-icon /></template>
             {{ $t('查询') }}
@@ -136,6 +143,7 @@ import { SearchIcon } from 'tdesign-icons-vue-next';
 import type { DataField } from '@newlifex/cube';
 import { api } from '@/api';
 import AreaSearchInput from '@/components/AreaSearchInput.vue';
+import UserSearchSelect from '@/components/UserSearchSelect.vue';
 import { createLovLoader, optionsFromDataSource, type LovOption } from '@/utils/lov';
 import {
   hasOptions,
@@ -148,6 +156,7 @@ import {
   isNumberSearchField,
   isRangeField,
   isTimeSpanSearchField,
+  isUserField,
   searchPlaceholder,
 } from '@/utils/search';
 
@@ -168,9 +177,18 @@ const expanded = ref(false);
 const lovLoader = createLovLoader(api.client as never);
 const lovOptions = ref<Record<string, LovOption[]>>({});
 
-const visibleFields = computed(() => (expanded.value || props.fields.length <= COLLAPSE_COUNT ? props.fields : props.fields.slice(0, COLLAPSE_COUNT)));
+/** 关键字查询项（kind=keyword）：最后一个查询项，紧邻搜索按钮且无标签 */
+const keywordField = computed(() => props.fields.find((field) => isKeywordField(field)));
+const keywordName = computed(() => keywordField.value?.name ?? 'q');
+const conditionFields = computed(() => props.fields.filter((field) => !isKeywordField(field)));
+
+const visibleFields = computed(() =>
+  expanded.value || conditionFields.value.length <= COLLAPSE_COUNT
+    ? conditionFields.value
+    : conditionFields.value.slice(0, COLLAPSE_COUNT),
+);
 const hiddenActiveCount = computed(() =>
-  props.fields.slice(COLLAPSE_COUNT).filter((field) => !isEmpty(model.value[field.name])).length,
+  conditionFields.value.slice(COLLAPSE_COUNT).filter((field) => !isEmpty(model.value[field.name])).length,
 );
 
 function isEmpty(value: unknown): boolean {
