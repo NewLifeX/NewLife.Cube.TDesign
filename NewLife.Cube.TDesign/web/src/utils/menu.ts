@@ -89,6 +89,86 @@ function normalizeUrl(value?: string | null): string {
 }
 
 /**
+ * 菜单树节点。
+ *
+ * 后端 `/Cube/MenuTree` 会额外下发菜单描述 `remark`，共享包 0.2.0 的 MenuItem 尚未声明该字段，
+ * 这里用交叉类型补齐，避免为了一个展示字段升级依赖。
+ */
+export type MenuNode = MenuItem & {
+  /** 菜单描述（列表页头右侧） */
+  remark?: string;
+};
+
+/**
+ * 按 URL 精确查找菜单节点（只比较完整路径，不做前缀匹配）。
+ *
+ * 同一 URL 可能同时存在隐藏与可见菜单，优先返回可见项，避免隐藏菜单排在前面时抢占。
+ * 列表页头还需要嵌套/别名的旧前缀兜底，见 `findMenuForPageHeader`；
+ * 其他交互（面包屑、标签、菜单权限）继续使用 `findMenuChain` / `findMenuByUrl`。
+ *
+ * @param menus 菜单树
+ * @param url 当前路径
+ * @returns 精确命中的菜单项；未命中返回 undefined
+ */
+export function findMenuByExactUrl(menus: MenuItem[], url: string): MenuNode | undefined {
+  const target = normalizeUrl(url);
+  if (!target) return undefined;
+  const matches: MenuNode[] = [];
+  const walk = (items: MenuItem[]) => {
+    for (const item of items) {
+      if (normalizeUrl(item.url) === target) matches.push(item as MenuNode);
+      if (item.children?.length) walk(item.children as MenuItem[]);
+    }
+  };
+  walk(menus ?? []);
+  return matches.find((item) => item.visible !== false) ?? matches[0];
+}
+
+/**
+ * 列表页头专用菜单匹配：先精确匹配，再按最长菜单 URL 前缀兜底。
+ *
+ * 嵌套页（如 `/Admin/TenantUser/Manage`）或别名列表页可能没有独立菜单，需要回退到
+ * 最长前缀的父菜单；该规则只供页头使用，不改变菜单高亮、面包屑、标签和权限所用的
+ * 原有匹配逻辑。同一长度优先可见菜单。
+ *
+ * @param menus 菜单树
+ * @param url 当前路径
+ * @returns 页头展示用的菜单项；精确与前缀均未命中时返回 undefined
+ */
+export function findMenuForPageHeader(menus: MenuItem[], url: string): MenuNode | undefined {
+  const exact = findMenuByExactUrl(menus, url);
+  if (exact) return exact;
+
+  const target = normalizeUrl(url);
+  if (!target) return undefined;
+  const matches: MenuNode[] = [];
+  const walk = (items: MenuItem[]) => {
+    for (const item of items) {
+      const menuUrl = normalizeUrl(item.url);
+      if (menuUrl && target.startsWith(`${menuUrl}/`)) matches.push(item as MenuNode);
+      if (item.children?.length) walk(item.children as MenuItem[]);
+    }
+  };
+  walk(menus ?? []);
+  matches.sort((a, b) => {
+    const diff = normalizeUrl(b.url).length - normalizeUrl(a.url).length;
+    return diff || Number(a.visible === false) - Number(b.visible === false);
+  });
+  return matches[0];
+}
+
+/** 菜单显示名：displayName 与 name 分别去空白后优先 displayName，纯空白 displayName 回退 name */
+export function menuTitleOf(item?: MenuNode | null): string {
+  const displayName = (item?.displayName ?? '').trim();
+  return displayName || (item?.name ?? '').trim();
+}
+
+/** 菜单描述：缺失或纯空白时返回空串，由页面决定不渲染 */
+export function menuRemarkOf(item?: MenuNode | null): string {
+  return (item?.remark ?? '').trim();
+}
+
+/**
  * 查找路径对应的菜单节点链（根 → 当前）。
  *
  * @param menus 菜单树
