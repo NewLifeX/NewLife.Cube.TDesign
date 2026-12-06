@@ -182,6 +182,7 @@
     />
     <t-space class="editor-actions">
       <t-link theme="primary" @click="formatJson">{{ $t('格式化') }}</t-link>
+      <t-link theme="primary" @click="compactJson">{{ $t('压缩') }}</t-link>
       <span v-if="jsonError" class="field-json-error">{{ jsonError }}</span>
     </t-space>
   </div>
@@ -441,6 +442,17 @@ function formatJson() {
     if (!text) return;
     const parsed = JSON.parse(text);
     emit('update:modelValue', JSON.stringify(parsed, null, 2));
+  } catch (ex) {
+    jsonError.value = ex instanceof Error ? ex.message : '不是合法 JSON';
+  }
+}
+
+function compactJson() {
+  jsonError.value = '';
+  try {
+    const text = String(props.modelValue ?? '').trim();
+    if (!text) return;
+    emit('update:modelValue', JSON.stringify(JSON.parse(text)));
   } catch (ex) {
     jsonError.value = ex instanceof Error ? ex.message : '不是合法 JSON';
   }

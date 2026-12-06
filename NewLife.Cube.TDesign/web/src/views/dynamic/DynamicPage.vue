@@ -273,6 +273,9 @@
             <template v-else-if="isMarkdownField(field)">
               <div class="detail-html" v-html="renderAiMarkdown(String(rawFieldValue(detailData, field) ?? ''))"></div>
             </template>
+            <template v-else-if="isJsonField(field)">
+              <pre class="detail-json">{{ formatJsonText(rawFieldValue(detailData, field)) }}</pre>
+            </template>
             <template v-else>
               <span class="detail-value">{{ formatFieldValue(field, rawFieldValue(detailData, field)) || '-' }}</span>
             </template>
@@ -379,6 +382,7 @@ import {
   cellClassOf,
   cellColorOf,
   formatFieldValue,
+  formatJsonText,
   isAreaField,
   isColorField,
   isFileField,
@@ -386,6 +390,7 @@ import {
   isIconField,
   isImageField,
   isIpField,
+  isJsonField,
   isMarkdownField,
   isMultiSelectField,
   isPasswordField,
@@ -1802,6 +1807,20 @@ onBeforeUnmount(() => {
   overflow: auto;
   line-height: 1.6;
   word-break: break-word;
+}
+.detail-json {
+  max-height: 320px;
+  overflow: auto;
+  margin: 0;
+  padding: 8px;
+  border: 1px solid var(--td-component-stroke, #dcdcdc);
+  border-radius: var(--td-radius-default, 3px);
+  background: var(--td-bg-color-container-hover, #f3f3f3);
+  font-family: Consolas, Monaco, monospace;
+  font-size: 12px;
+  line-height: 1.5;
+  white-space: pre-wrap;
+  word-break: break-all;
 }
 .dialog-actions {
   display: flex;

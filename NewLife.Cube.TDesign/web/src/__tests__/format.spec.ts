@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   formatDateTime,
   formatFieldValue,
+  formatJsonText,
   formatNumber,
   formatTimeSpan,
   htmlToText,
@@ -53,6 +54,8 @@ describe('formatFieldValue', () => {
   it('富文本与 JSON 输出摘要', () => {
     expect(formatFieldValue(field({ itemType: 'html' }), '<p>你好&nbsp;<b>世界</b></p>')).toBe('你好 世界');
     expect(jsonPreview('{"a":1,"b":2}')).toBe('{"a":1,"b":2}');
+    expect(formatJsonText('{"a":1}')).toBe('{\n  "a": 1\n}');
+    expect(formatJsonText('{bad')).toBe('{bad');
   });
 
   it('空值输出空串', () => {

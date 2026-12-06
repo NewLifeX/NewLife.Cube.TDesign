@@ -379,3 +379,15 @@ export function resolveRowClass(fields: DataField[], row: Record<string, unknown
 export function hasStatValue(value: string): boolean {
   return value !== '';
 }
+
+/** 格式化 JSON 文本用于只读详情；非法原文原样返回 */
+export function formatJsonText(value: unknown, indent = 2): string {
+  if (value === null || value === undefined) return '';
+  const text = typeof value === 'string' ? value : JSON.stringify(value) ?? '';
+  if (!text.trim()) return '';
+  try {
+    return JSON.stringify(JSON.parse(text), null, Math.max(0, indent)) ?? text;
+  } catch {
+    return text;
+  }
+}
