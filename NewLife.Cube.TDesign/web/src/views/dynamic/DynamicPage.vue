@@ -45,6 +45,12 @@
       </t-card>
 
       <template v-else>
+        <!-- 列表页头：左侧菜单名，右侧菜单描述（remark） -->
+        <div v-if="pageTitle" class="list-page-header">
+          <h1 class="list-page-title">{{ pageTitle }}</h1>
+          <span v-if="pageRemark" class="list-page-remark" :title="pageRemark">{{ pageRemark }}</span>
+        </div>
+
         <!-- 搜索区 -->
         <SearchBar
           v-if="showSearch && searchFields.length"
@@ -171,7 +177,7 @@
             stripe
             @page-change="onPageChange"
             @select-change="onSelect"
-            @sort-change="onSortChange"
+            @change="onTableChange"
             @row-dblclick="onRowDblclick"
             @expanded-tree-nodes-change="(keys: any[]) => (expandedTreeNodes = keys)"
           >
@@ -356,7 +362,9 @@ import { MessagePlugin } from 'tdesign-vue-next';
 import { AddIcon, ChartIcon, DeleteIcon, DownloadIcon, RefreshIcon, UploadIcon } from 'tdesign-icons-vue-next';
 import {
   ApiError,
+  clearPageMetaCache,
   EXPORT_FORMATS,
+  MaxBatchDelete,
   normalizeChartList,
   PageLogic,
   resolveColumnAlign,
@@ -365,6 +373,7 @@ import {
   shouldDisposeCharts,
   toggleListView,
   type DataField,
+  type MenuItem,
   type PageState,
   type ToolbarItem,
 } from '@newlifex/cube';
@@ -408,9 +417,20 @@ import {
   validateFields,
 } from '@/utils/form';
 import { resolveIconComponent } from '@/utils/icons';
+import { findMenuForPageHeader, menuRemarkOf, menuTitleOf } from '@/utils/menu';
 import { findModelKey, readRowId, resolveRowKeyName } from '@/utils/modelField';
 import { applyColumnPrefs, loadColumnPrefs, saveColumnPrefs, type ColumnPrefs } from '@/utils/prefs';
 import { getCellRenderer, getToolbarRenderer, registerToolbarRenderer } from '@/utils/renderers';
+import {
+  capturePageRequestScope,
+  clearPageRequestScope,
+  isSamePageRequestScope,
+  normalizeTenantId,
+  isTenantUserScopePath,
+  scopeRequestConfig,
+  setPageRequestScope,
+  type PageRequestScope,
+} from '@/utils/pageScope';
 import { sanitizeHtml } from '@/utils/sanitize';
 import { buildSearchParams, describeSearchConditions, hasSearchConditions } from '@/utils/search';
 import { buildTreeRows, collectTreeKeys, detectTreeField } from '@/utils/tree';
@@ -419,6 +439,50 @@ const route = useRoute();
 const router = useRouter();
 const userStore = useUserStore();
 const typePath = computed(() => '/' + ((route.params.type as string[]) || []).join('/'));
+
+/** 页面级租户编号：来自成员入口 /Admin/TenantUser?tenantId={Id}，仅负责透传，权限由服务端判定 */
+const tenantId = computed(() => normalizeTenantId(route.query.tenantId));
+
+// 请求序号：切换页面或租户后，丢弃旧请求的迟到响应，避免沿用旧租户数据
+let metaRequestId = 0;
+let dataRequestId = 0;
+let dialogRequestId = 0;
+let operationEpoch = 0;
+
+/** 异步操作启动时的作用域快照；确认、回填、导出等均以它为准 */
+interface OperationToken {
+  scope: PageRequestScope | null;
+  epoch: number;
+}
+
+function captureOperationToken(): OperationToken {
+  return { scope: capturePageRequestScope(), epoch: operationEpoch };
+}
+
+/** 当前路由对应的页面作用域；不依赖 watch 已刷新的全局作用域，执行前即可拦住旧租户操作 */
+function currentRouteScope(): PageRequestScope {
+  const path = typePath.value;
+  return { path, query: isTenantUserScopePath(path) ? { tenantId: tenantId.value } : {} };
+}
+
+function isRouteScopeCurrent(scope: PageRequestScope | null): boolean {
+  return isSamePageRequestScope(scope, currentRouteScope());
+}
+
+/** 页面/租户已切换或发生过重置时，旧操作必须作废 */
+function isOperationCurrent(token: OperationToken | null): boolean {
+  return !!token && token.epoch === operationEpoch && isRouteScopeCurrent(token.scope);
+}
+
+/** 操作目标路径固定为启动时页面，避免异步期间路由变化后改投其他页面 */
+function operationPath(scope: PageRequestScope | null): string {
+  return scope?.path || typePath.value;
+}
+
+/** 列表页头：先按当前路径精确匹配菜单，再对嵌套/别名路由做最长前缀兜底；名称与描述均来自 /Cube/MenuTree */
+const pageMenu = computed(() => findMenuForPageHeader((userStore.menus ?? []) as MenuItem[], typePath.value));
+const pageTitle = computed(() => menuTitleOf(pageMenu.value));
+const pageRemark = computed(() => menuRemarkOf(pageMenu.value));
 
 const skeletonRows = Array.from({ length: 6 }, () => ({ width: '100%' }));
 
@@ -495,7 +559,9 @@ const viewMode = ref<'table' | 'chart'>('table');
 const searchForm = reactive<Record<string, unknown>>({});
 const searchFields = computed(() => state.searchFields.map((item) => item.field));
 const showSearch = computed(() => state.pageSetting?.enableNavbar !== false);
-const hasConditions = computed(() => hasSearchConditions(currentQuery()));
+/** 租户成员页 vs 普通实体页：只有成员页排除 TenantId 业务筛选 */
+const isTenantMemberPage = computed(() => isTenantUserScopePath(typePath.value));
+const hasConditions = computed(() => hasSearchConditions(currentQuery(), { excludeTenant: isTenantMemberPage.value }));
 
 // ── 表单 ──
 const formVisible = ref(false);
@@ -551,6 +617,8 @@ const canEdit = computed(() => state.canEdit && !isReadOnly.value);
 const showAdd = computed(() => canAdd.value && state.pageSetting?.enableAdd !== false);
 const showEdit = computed(() => canEdit.value);
 const showDelete = computed(() => state.canDelete && !isReadOnly.value);
+/** 租户成员页必须带有效路由 tenantId；其他实体页不受影响 */
+const tenantScopeReady = computed(() => !isTenantMemberPage.value || tenantId.value != null);
 const showExport = computed(() => state.canExport && state.pageSetting?.enableToolbar !== false);
 const showImport = computed(() => state.canImport && state.pageSetting?.enableToolbar !== false);
 const showFooter = computed(() => state.pageSetting?.enableFooter !== false);
@@ -569,7 +637,7 @@ const developOptions = [
   { content: '还原备份', value: 'Restore' },
   { content: '清空数据表', value: 'Clear' },
 ];
-const deleteAllEnabled = computed(() => showDelete.value && hasConditions.value);
+const deleteAllEnabled = computed(() => showDelete.value && tenantScopeReady.value && hasConditions.value);
 const importAccept = '.xlsx,.xls,.csv,.json,.zip';
 const actionAccept = ref('');
 
@@ -638,6 +706,7 @@ const columns = computed(() => {
     align: resolveColumnAlign(field),
     ellipsis: !isHtmlField(field) && !isMarkdownField(field),
     sortable: true,
+    sorter: true,
     fixed: field.fixed,
     cell: (_h: any, { row }: any) => cellRender(field, row),
   }));
@@ -761,11 +830,15 @@ function cellRender(field: DataField, record: Record<string, unknown>) {
 
 // ── 数据加载 ──
 async function loadMeta() {
+  const requestId = ++metaRequestId;
+  const scope = capturePageRequestScope();
+  const path = typePath.value;
   initializing.value = true;
   metaError.value = '';
   configMode.value = false;
   try {
-    const page = await api.page.getPage(typePath.value);
+    const page = await api.page.getPage(path);
+    if (requestId !== metaRequestId || !isRouteScopeCurrent(scope)) return;
     const meta = (page.data ?? {}) as Record<string, any>;
     const rawAdd = meta.addForm ?? meta.fields?.form?.addForm;
     const rawEdit = meta.editForm ?? meta.fields?.form?.editForm;
@@ -775,11 +848,12 @@ async function loadMeta() {
       configMode.value = true;
       configFields.value = rawEdit?.length ? rawEdit : (rawAdd ?? []);
       configTitle.value = meta.entity?.displayName || meta.entity?.name || '系统配置';
-      const perms = userStore.getMenuPermission(typePath.value);
+      const perms = userStore.getMenuPermission(path);
       const isSystem = !!(userStore.userInfo as { isSystemAdmin?: boolean } | null)?.isSystemAdmin;
       state.canEdit = isSystem || Object.keys(perms).length === 0 || '4' in perms;
       setAiPageContext({ page: 'form', mode: 'edit', id: 0, query: {} });
       await loadConfigData();
+      if (requestId !== metaRequestId || !isRouteScopeCurrent(scope)) return;
       return;
     }
     if (!Array.isArray(meta.list)) {
@@ -794,15 +868,21 @@ async function loadMeta() {
         /* 未登录时由路由守卫处理 */
       }
     }
+    if (requestId !== metaRequestId || !isRouteScopeCurrent(scope)) return;
 
-    await logic.loadFields(typePath.value);
+    await logic.loadFields(path);
+    if (requestId !== metaRequestId || !isRouteScopeCurrent(scope)) return;
     installColumnPrefs();
-    await loadChartData();
+    await loadChartData(requestId);
+    if (requestId !== metaRequestId || !isRouteScopeCurrent(scope)) return;
     await loadData();
   } catch (ex) {
+    if (requestId !== metaRequestId || !isRouteScopeCurrent(scope)) return;
     metaError.value = ex instanceof Error ? `页面元数据加载失败：${ex.message}` : '页面元数据加载失败，当前皮肤可能暂不支持该页面';
   } finally {
-    initializing.value = false;
+    if (requestId === metaRequestId && isRouteScopeCurrent(scope)) initializing.value = false;
+    // 旧元数据请求可能在新请求之后回填共享缓存，过期时清掉该页面缓存，避免下次误用旧租户元数据
+    else clearPageMetaCache(path);
   }
 }
 
@@ -822,13 +902,24 @@ function copyAddress() {
   }
 }
 
+/** 从接口错误中取出可展示的消息：优先业务 ApiError，其次后端响应体 message */
+function describeRequestError(ex: any): string {
+  if (ex instanceof ApiError) return ex.message;
+  const serverMessage = ex?.response?.data?.message;
+  if (typeof serverMessage === 'string' && serverMessage.trim()) return serverMessage;
+  return ex?.message || '数据加载失败';
+}
+
 async function loadData() {
+  const requestId = ++dataRequestId;
+  const scope = capturePageRequestScope();
   loading.value = true;
   dataError.value = '';
   selectedKeys.value = [];
   try {
     logic.setPagination(pagination.current, pagination.pageSize);
-    await logic.loadData(typePath.value, buildSearchParams(searchFields.value, searchForm));
+    await logic.loadData(typePath.value, queryParams());
+    if (requestId !== dataRequestId || !isRouteScopeCurrent(scope)) return;
     tableData.value = treeField.value
       ? buildTreeRows(state.tableData, state.pkField, treeField.value)
       : [...state.tableData];
@@ -836,21 +927,26 @@ async function loadData() {
     pagination.total = state.pagination.totalCount;
     expandedTreeNodes.value = treeField.value ? collectTreeKeys(tableData.value, state.pkField) : [];
   } catch (ex: any) {
+    if (requestId !== dataRequestId || !isRouteScopeCurrent(scope)) return;
     tableData.value = [];
     statData.value = null;
     const status = ex?.response?.status;
-    dataError.value = status === 403 ? '没有查看权限' : ex?.message || '数据加载失败';
+    dataError.value = status === 403 ? '没有查看权限' : describeRequestError(ex);
   } finally {
-    loading.value = false;
-    setAiPageContext({ query: currentQuery() });
+    if (requestId === dataRequestId && isRouteScopeCurrent(scope)) {
+      loading.value = false;
+      setAiPageContext({ query: currentQuery() });
+    }
   }
 }
 
-async function loadChartData() {
+async function loadChartData(requestId = metaRequestId) {
+  const scope = capturePageRequestScope();
   try {
-    chartList.value = normalizeChartList(await logic.loadChart(typePath.value));
+    const list = await logic.loadChart(typePath.value);
+    if (requestId === metaRequestId && isRouteScopeCurrent(scope)) chartList.value = normalizeChartList(list);
   } catch {
-    chartList.value = [];
+    if (requestId === metaRequestId && isRouteScopeCurrent(scope)) chartList.value = [];
   }
 }
 
@@ -922,10 +1018,23 @@ function onPageChange(pageInfo: { current: number; pageSize: number }) {
   void loadData();
 }
 
-function onSortChange(sort: { column?: { colKey?: string }; sort?: string }) {
-  if (!sort?.column?.colKey || !sort.sort) return;
-  (searchForm as Record<string, unknown>).sort = sort.column.colKey;
-  (searchForm as Record<string, unknown>).desc = sort.sort === 'desc';
+/** TDesign 表格排序载荷为 { sorter: { sortBy, descending } }；分页载荷只有 { pagination }，不能当作取消排序 */
+function onTableChange(context: { sorter?: { sortBy?: string; descending?: boolean } | Array<{ sortBy?: string; descending?: boolean }> }) {
+  if (!context || !Object.prototype.hasOwnProperty.call(context, 'sorter')) return;
+  const sorter = Array.isArray(context.sorter) ? context.sorter[0] : context.sorter;
+  const form = searchForm as Record<string, unknown>;
+  const hadSort = typeof form.sort === 'string' && !!form.sort;
+  if (!sorter?.sortBy) {
+    delete form.sort;
+    delete form.desc;
+    if (hadSort) {
+      pagination.current = 1;
+      void loadData();
+    }
+    return;
+  }
+  form.sort = sorter.sortBy;
+  form.desc = sorter.descending === true;
   pagination.current = 1;
   void loadData();
 }
@@ -974,16 +1083,33 @@ const danger = reactive({
   word: '',
   input: '',
   loading: false,
-  action: null as null | (() => Promise<void> | void),
+  token: null as OperationToken | null,
+  action: null as null | ((token: OperationToken) => Promise<void> | void),
 });
+
+/** 关闭并作废当前危险操作，禁止切租户后继续执行旧确认 */
+function closeDanger() {
+  danger.visible = false;
+  danger.loading = false;
+  danger.token = null;
+  danger.action = null;
+}
+
+/** 没有有效路由 tenantId 时，租户成员页拒绝危险/写入操作 */
+function ensureTenantScopeForAction(): boolean {
+  if (tenantScopeReady.value) return true;
+  MessagePlugin.warning($t('缺少有效租户编号，操作已取消'));
+  return false;
+}
 
 function openDanger(options: {
   title: string;
   message: string;
   details?: string[];
   word?: string;
-  action: () => Promise<void> | void;
+  action: (token: OperationToken) => Promise<void> | void;
 }) {
+  if (!ensureTenantScopeForAction()) return;
   danger.visible = true;
   danger.title = options.title;
   danger.message = options.message;
@@ -991,17 +1117,29 @@ function openDanger(options: {
   danger.word = options.word ?? '';
   danger.input = '';
   danger.loading = false;
+  danger.token = captureOperationToken();
   danger.action = options.action;
 }
 
 async function confirmDanger() {
   if (danger.word && danger.input.trim() !== danger.word) return;
+  const token = danger.token;
+  if (!isOperationCurrent(token)) {
+    closeDanger();
+    MessagePlugin.warning($t('页面或租户已切换，操作已取消'));
+    return;
+  }
   danger.loading = true;
   try {
-    await danger.action?.();
-    danger.visible = false;
+    await danger.action?.(token!);
+    // 旧确认执行期间可能已切租户并打开新确认；只允许它更新自己那一份状态
+    if (danger.token === token) danger.visible = false;
   } finally {
-    danger.loading = false;
+    if (danger.token === token) {
+      danger.loading = false;
+      danger.action = null;
+      danger.token = null;
+    }
   }
 }
 
@@ -1012,42 +1150,48 @@ function confirmDelete(row: Record<string, unknown>) {
   openDanger({
     title: '删除确认',
     message: `确认删除「${label}」？`,
-    action: async () => {
-      await handleDelete(row);
+    action: async (token) => {
+      await handleDelete(row, token);
     },
   });
 }
 
 function confirmBatchDelete() {
-  if (!selectedKeys.value.length) return;
+  const keys = [...selectedKeys.value];
+  if (!keys.length) return;
   openDanger({
     title: '批量删除',
-    message: `将删除选中的 ${selectedKeys.value.length} 条数据，操作不可撤销。`,
+    message: `将删除选中的 ${keys.length} 条数据，操作不可撤销。`,
     word: '删除',
-    action: async () => {
-      await handleBatchDelete();
+    action: async (token) => {
+      await handleBatchDelete(token, keys);
     },
   });
 }
 
 function confirmDeleteAll() {
+  if (!ensureTenantScopeForAction()) return;
   const params = currentQuery();
-  if (!hasSearchConditions(params)) {
+  const filterOptions = { excludeTenant: isTenantMemberPage.value };
+  if (!hasSearchConditions(params, filterOptions)) {
     MessagePlugin.warning($t('请先设置查询条件'));
     return;
   }
-  const details = describeSearchConditions(searchFields.value, searchForm);
+  const path = typePath.value;
+  const details = describeSearchConditions(searchFields.value, searchForm, filterOptions);
   openDanger({
     title: '按条件删除全部',
     message: '将删除当前查询条件匹配的全部数据，操作不可撤销。',
     details,
     word: '删除全部',
-    action: async () => {
+    action: async (token) => {
       try {
-        await logic.deleteAll(typePath.value, params);
+        await api.client.request(scopeRequestConfig({ url: path, method: 'delete', params }, token.scope));
+        if (!isOperationCurrent(token)) return;
         MessagePlugin.success($t('已按条件删除'));
         await loadData();
       } catch (ex) {
+        if (!isOperationCurrent(token)) return;
         MessagePlugin.error(ex instanceof Error ? ex.message : '删除失败');
       }
     },
@@ -1055,19 +1199,40 @@ function confirmDeleteAll() {
 }
 
 function confirmBatchEnable(enable: boolean) {
-  if (!selectedKeys.value.length) return;
+  const keys = [...selectedKeys.value];
   const field = enableField.value;
-  if (!field) return;
+  if (!keys.length || !field) return;
+  const path = typePath.value;
+  const pkField = state.pkField;
+  const valueField = field.mapField || field.name;
   openDanger({
     title: enable ? '批量启用' : '批量停用',
-    message: `将${enable ? '启用' : '停用'}选中的 ${selectedKeys.value.length} 条数据。`,
-    action: async () => {
-      const results = await Promise.allSettled(
-        selectedKeys.value.map((id) => logic.update_(typePath.value, { [state.pkField]: id, [field.mapField || field.name]: enable })),
-      );
-      const failed = results.filter((item) => item.status === 'rejected').length;
-      if (failed) MessagePlugin.warning(`${results.length - failed} 条成功，${failed} 条失败`);
-      else MessagePlugin.success(`${results.length} 条已${enable ? '启用' : '停用'}`);
+    message: `将${enable ? '启用' : '停用'}选中的 ${keys.length} 条数据。`,
+    action: async (token) => {
+      let success = 0;
+      let failed = 0;
+      for (const id of keys) {
+        // A→B→A 后租户相同但 epoch 已变，必须停止剩余请求
+        if (!isOperationCurrent(token)) return;
+        try {
+          await api.client.request(
+            scopeRequestConfig(
+              {
+                url: `${path}/${encodeURIComponent(String(id))}`,
+                method: 'put',
+                data: { [pkField]: id, [valueField]: enable },
+              },
+              token.scope,
+            ),
+          );
+          success++;
+        } catch {
+          failed++;
+        }
+      }
+      if (!isOperationCurrent(token)) return;
+      if (failed) MessagePlugin.warning(`${success} 条成功，${failed} 条失败`);
+      else MessagePlugin.success(`${success} 条已${enable ? '启用' : '停用'}`);
       selectedKeys.value = [];
       await loadData();
     },
@@ -1121,6 +1286,8 @@ function openAdd() {
 }
 
 async function openEdit(row: Record<string, unknown>) {
+  const requestId = ++dialogRequestId;
+  const token = captureOperationToken();
   isEdit.value = true;
   clearForm();
   const id = readRowId(row);
@@ -1143,6 +1310,8 @@ async function openEdit(row: Record<string, unknown>) {
   if (id != null) {
     try {
       const detail = await logic.getDetail<Record<string, unknown>>(typePath.value, id);
+      // 切换页面/租户或关闭弹窗后，迟到的详情不得回填旧表单
+      if (requestId !== dialogRequestId || !isOperationCurrent(token) || !formVisible.value) return;
       if (detail && typeof detail === 'object') {
         suppressDirty.value = true;
         for (const field of formFields.value) {
@@ -1217,6 +1386,10 @@ function scrollToFirstError() {
 }
 
 async function submitForm(): Promise<boolean> {
+  if (!ensureTenantScopeForAction()) return false;
+  const token = captureOperationToken();
+  const editing = isEdit.value;
+  const path = operationPath(token.scope);
   formError.value = '';
   const errors = validateFields(formFields.value, formData);
   Object.keys(formErrors).forEach((key) => delete formErrors[key]);
@@ -1230,15 +1403,30 @@ async function submitForm(): Promise<boolean> {
 
   formLoading.value = true;
   try {
-    const data = buildSubmitData(formFields.value, formData, state.pkField, isEdit.value);
-    if (isEdit.value) await logic.update_(typePath.value, data);
-    else await logic.add(typePath.value, data);
-    MessagePlugin.success(isEdit.value ? '编辑成功' : '新增成功');
+    if (!isOperationCurrent(token)) {
+      formVisible.value = false;
+      MessagePlugin.warning($t('页面或租户已切换，操作已取消'));
+      return false;
+    }
+    const data = buildSubmitData(formFields.value, formData, state.pkField, editing);
+    if (editing) {
+      const id = readRowId(data);
+      if (id == null) throw new Error('缺少主键，无法更新');
+      await api.client.request(
+        scopeRequestConfig({ url: `${path}/${encodeURIComponent(String(id))}`, method: 'put', data }, token.scope),
+      );
+    } else {
+      await api.client.request(scopeRequestConfig({ url: path, method: 'post', data }, token.scope));
+    }
+    // 请求已发出后切换租户时，不再提示成功或刷新新租户列表
+    if (!isOperationCurrent(token)) return true;
+    MessagePlugin.success(editing ? '编辑成功' : '新增成功');
     formVisible.value = false;
     markFormClean();
     await loadData();
     return true;
   } catch (ex) {
+    if (!isOperationCurrent(token)) return false;
     if (ex instanceof ApiError) {
       for (const item of ex.fieldErrors ?? []) {
         const field = formFields.value.find(
@@ -1262,6 +1450,8 @@ async function submitForm(): Promise<boolean> {
 
 // ── 详情 ──
 async function openDetail(row: Record<string, unknown>) {
+  const requestId = ++dialogRequestId;
+  const token = captureOperationToken();
   Object.keys(detailData).forEach((key) => delete detailData[key]);
   Object.assign(detailData, row);
   detailVisible.value = true;
@@ -1270,6 +1460,8 @@ async function openDetail(row: Record<string, unknown>) {
   if (id == null) return;
   try {
     const detail = await logic.getDetail<Record<string, unknown>>(typePath.value, id);
+    // 切换页面/租户或关闭弹窗后，迟到的详情不得回填旧弹窗
+    if (requestId !== dialogRequestId || !isOperationCurrent(token) || !detailVisible.value) return;
     if (detail && typeof detail === 'object') Object.assign(detailData, detail);
   } catch {
     // 详情接口失败时保留行数据
@@ -1292,38 +1484,60 @@ function isDeletedRow(row: Record<string, unknown>): boolean {
   return value === true || value === 1 || value === '1' || value === 'True' || value === 'true';
 }
 
-async function handleDelete(row: Record<string, unknown>) {
+async function handleDelete(row: Record<string, unknown>, token: OperationToken) {
   const id = readRowId(row);
   if (id == null) return;
+  const path = operationPath(token.scope);
   try {
-    await logic.remove(typePath.value, id);
+    await api.client.request(
+      scopeRequestConfig({ url: `${path}/${encodeURIComponent(String(id))}`, method: 'delete' }, token.scope),
+    );
+    if (!isOperationCurrent(token)) return;
     MessagePlugin.success($t('删除成功'));
     await loadData();
   } catch (ex) {
+    if (!isOperationCurrent(token)) return;
     MessagePlugin.error(ex instanceof Error ? ex.message : '删除失败');
   }
 }
 
-async function handleRestore(row: Record<string, unknown>) {
+async function handleRestore(row: Record<string, unknown>, scope: PageRequestScope | null = capturePageRequestScope()) {
+  if (!ensureTenantScopeForAction()) return;
   const id = readRowId(row);
   if (id == null) return;
+  const path = operationPath(scope);
   try {
-    await logic.restore(typePath.value, id);
+    await api.client.request(
+      scopeRequestConfig(
+        { url: `${path}/${encodeURIComponent(String(id))}`, method: 'delete', params: { restore: true } },
+        scope,
+      ),
+    );
+    if (!isRouteScopeCurrent(scope)) return;
     MessagePlugin.success($t('恢复成功'));
     await loadData();
   } catch (ex) {
+    if (!isRouteScopeCurrent(scope)) return;
     MessagePlugin.error(ex instanceof Error ? ex.message : '恢复失败');
   }
 }
 
-async function handleBatchDelete() {
-  if (!selectedKeys.value.length) return;
+async function handleBatchDelete(token: OperationToken, keys: (string | number)[] = selectedKeys.value) {
+  if (!keys.length) return;
+  const path = operationPath(token.scope);
   try {
-    await logic.deleteSelect(typePath.value, selectedKeys.value);
+    for (let i = 0; i < keys.length; i += MaxBatchDelete) {
+      // A→B→A 后租户相同但 epoch 已变，必须停止剩余请求
+      if (!isOperationCurrent(token)) return;
+      const ids = keys.slice(i, i + MaxBatchDelete).join(',');
+      await api.client.request(scopeRequestConfig({ url: path, method: 'delete', params: { ids } }, token.scope));
+    }
+    if (!isOperationCurrent(token)) return;
     MessagePlugin.success($t('批量删除成功'));
     selectedKeys.value = [];
     await loadData();
   } catch (ex) {
+    if (!isOperationCurrent(token)) return;
     MessagePlugin.error(ex instanceof Error ? ex.message : '批量删除失败');
   }
 }
@@ -1333,15 +1547,30 @@ const EXPORT_EXT: Record<string, string> = { Excel: 'xlsx', Csv: 'csv', Json: 'j
 
 async function handleExport(format: string) {
   if (!format) return;
-  const params: Record<string, unknown> = { format, ...currentQuery() };
+  const token = captureOperationToken();
+  if (!isOperationCurrent(token)) {
+    MessagePlugin.warning($t('页面或租户已切换，导出已取消'));
+    return;
+  }
+  const params: Record<string, unknown> = { format, ...queryParams() };
+  const path = operationPath(token.scope);
   try {
     MessagePlugin.info($t('正在生成导出文件...'));
-    const response = await api.client.request({
-      url: `${typePath.value}/export`,
-      method: 'GET',
-      params,
-      responseType: 'blob',
-    });
+    const response = await api.client.request(
+      scopeRequestConfig(
+        {
+          url: `${path}/export`,
+          method: 'GET',
+          params,
+          responseType: 'blob',
+        },
+        token.scope,
+      ),
+    );
+    if (!isOperationCurrent(token)) {
+      MessagePlugin.warning($t('页面或租户已切换，导出已取消'));
+      return;
+    }
     const blob = response instanceof Blob ? response : ((response as unknown as { data?: Blob }).data ?? null);
     if (!blob) {
       MessagePlugin.error($t('导出失败：未收到文件流'));
@@ -1364,6 +1593,7 @@ async function handleExport(format: string) {
 
 const importInput = ref<HTMLInputElement | null>(null);
 const actionInput = ref<HTMLInputElement | null>(null);
+let pendingImportToken: OperationToken | null = null;
 
 /** 导入失败行（后端 C-07 逐行明细） */
 interface ImportRowError {
@@ -1417,6 +1647,7 @@ function normalizeImportReport(data: unknown) {
 }
 
 function chooseImport() {
+  pendingImportToken = captureOperationToken();
   importInput.value?.click();
 }
 
@@ -1444,9 +1675,31 @@ async function onImportFile(event: Event) {
   const input = event.target as HTMLInputElement;
   const file = input.files?.[0];
   input.value = '';
+  const token = pendingImportToken;
+  pendingImportToken = null;
   if (!file) return;
+  if (!isOperationCurrent(token)) {
+    MessagePlugin.warning($t('页面或租户已切换，导入已取消'));
+    return;
+  }
+  if (!ensureTenantScopeForAction()) return;
+  const path = operationPath(token!.scope);
   try {
-    const res = await logic.importFile(typePath.value, file);
+    const form = new FormData();
+    form.append('file', file);
+    const response = await api.client.request(
+      scopeRequestConfig(
+        {
+          url: `${path}/import`,
+          method: 'post',
+          headers: { 'Content-Type': 'multipart/form-data' },
+          data: form,
+        },
+        token!.scope,
+      ),
+    );
+    if (!isOperationCurrent(token)) return;
+    const res = (response as unknown as { data?: { message?: string; data?: unknown } }).data ?? {};
     const message = res.message || '导入成功';
     const report = normalizeImportReport(res.data);
     importResult.visible = true;
@@ -1461,6 +1714,7 @@ async function onImportFile(event: Event) {
     importResult.errors = report.errors;
     await loadData();
   } catch (ex) {
+    if (!isOperationCurrent(token)) return;
     const message = ex instanceof Error ? ex.message : '导入失败';
     importResult.visible = true;
     importResult.success = false;
@@ -1482,8 +1736,20 @@ function toolbarButtonTheme(item: ToolbarItem): 'default' | 'primary' | 'danger'
   return 'default';
 }
 
+/** 只需搜索条件：排序不参与“是否有条件”的判断，避免仅排序就允许删除全部 */
 function currentQuery(): Record<string, unknown> {
   return buildSearchParams(searchFields.value, searchForm);
+}
+
+/** 列表与导出请求参数：搜索条件 + 当前排序 */
+function queryParams(): Record<string, unknown> {
+  const params = currentQuery();
+  const sort = (searchForm as Record<string, unknown>).sort;
+  if (typeof sort === 'string' && sort) {
+    params.sort = sort;
+    params.desc = (searchForm as Record<string, unknown>).desc === true;
+  }
+  return params;
 }
 
 function withSelectedParams(item: ToolbarItem): Record<string, unknown> {
@@ -1496,25 +1762,40 @@ function withSelectedParams(item: ToolbarItem): Record<string, unknown> {
 }
 
 function runDataAction(field: DataField, record: Record<string, unknown>) {
+  if (!ensureTenantScopeForAction()) return Promise.resolve();
+  const token = captureOperationToken();
+  if (!isOperationCurrent(token)) return Promise.resolve();
   const id = readRowId(record);
   const action = field.dataAction ?? '';
-  if (!action) return;
+  if (!action) return Promise.resolve();
   const params = id == null ? {} : { id };
+  const path = operationPath(token.scope);
   return api.client
-    .request({ url: `${typePath.value}/${action}`, method: 'POST', params })
+    .request(scopeRequestConfig({ url: `${path}/${action}`, method: 'POST', params }, token.scope))
     .then(() => {
+      if (!isOperationCurrent(token)) return;
       MessagePlugin.success($t('操作成功'));
       return loadData();
     })
-    .catch((ex: unknown) => MessagePlugin.error(ex instanceof Error ? ex.message : '操作失败'));
+    .catch((ex: unknown) => {
+      if (!isOperationCurrent(token)) return;
+      MessagePlugin.error(ex instanceof Error ? ex.message : '操作失败');
+    });
 }
 
 function runToolbarItem(item: ToolbarItem) {
+  if (!ensureTenantScopeForAction()) return;
   if (item.requiresSelection && !selectedKeys.value.length) {
     MessagePlugin.warning($t('请先选择数据'));
     return;
   }
-  const exec = async () => {
+  const token = captureOperationToken();
+  const exec = async (opToken: OperationToken = token) => {
+    if (!isOperationCurrent(opToken)) {
+      MessagePlugin.warning($t('页面或租户已切换，操作已取消'));
+      return;
+    }
+    const scope = opToken.scope;
     if (item.kind === 'custom') {
       const renderer = getToolbarRenderer(item.renderer);
       if (renderer) return renderer(item);
@@ -1532,22 +1813,31 @@ function runToolbarItem(item: ToolbarItem) {
     }
     if (item.kind === 'upload') {
       pendingAction.value = item;
+      pendingActionToken = opToken;
       actionAccept.value = item.accept ?? '';
       actionInput.value?.click();
       return;
     }
     const params = withSelectedParams(item);
     const method = (item.method || 'GET').toUpperCase();
+    const path = operationPath(scope);
     try {
-      await api.client.request({
-        url: `${typePath.value}/${item.action}`,
-        method,
-        params: method === 'GET' ? params : undefined,
-        data: method === 'GET' ? undefined : params,
-      });
+      await api.client.request(
+        scopeRequestConfig(
+          {
+            url: `${path}/${item.action}`,
+            method,
+            params: method === 'GET' ? params : undefined,
+            data: method === 'GET' ? undefined : params,
+          },
+          scope,
+        ),
+      );
+      if (!isOperationCurrent(opToken)) return;
       MessagePlugin.success($t('操作成功'));
       await loadData();
     } catch (ex) {
+      if (!isOperationCurrent(opToken)) return;
       MessagePlugin.error(ex instanceof Error ? ex.message : '操作失败');
     }
   };
@@ -1556,48 +1846,75 @@ function runToolbarItem(item: ToolbarItem) {
     openDanger({
       title: item.displayName || item.name,
       message: item.confirm,
-      action: exec,
+      action: (opToken) => exec(opToken),
     });
     return;
   }
-  void exec();
+  void exec(token);
 }
-
 const pendingAction = ref<ToolbarItem | null>(null);
+let pendingActionToken: OperationToken | null = null;
 
 async function onActionFile(event: Event) {
   const input = event.target as HTMLInputElement;
   const file = input.files?.[0];
   input.value = '';
   const item = pendingAction.value;
+  const token = pendingActionToken;
   pendingAction.value = null;
+  pendingActionToken = null;
   if (!file || !item) return;
+  if (!isOperationCurrent(token)) {
+    MessagePlugin.warning($t('页面或租户已切换，上传已取消'));
+    return;
+  }
+  if (!ensureTenantScopeForAction()) return;
+  const path = operationPath(token!.scope);
   const form = new FormData();
   form.append('file', file);
   try {
-    await api.client.request({
-      url: `${typePath.value}/${item.action}`,
-      method: 'POST',
-      data: form,
-      headers: { 'Content-Type': 'multipart/form-data' },
-    });
+    await api.client.request(
+      scopeRequestConfig(
+        {
+          url: `${path}/${item.action}`,
+          method: 'POST',
+          data: form,
+          headers: { 'Content-Type': 'multipart/form-data' },
+        },
+        token!.scope,
+      ),
+    );
+    if (!isOperationCurrent(token)) return;
     MessagePlugin.success($t('上传成功'));
     await loadData();
   } catch (ex) {
+    if (!isOperationCurrent(token)) return;
     MessagePlugin.error(ex instanceof Error ? ex.message : '上传失败');
   }
 }
 
 // ── 高级（开发模式 + 系统管理员） ──
 function handleDevelop(data: { value?: string | number }) {
+  if (!ensureTenantScopeForAction()) return;
   const act = String(data.value ?? '');
   if (!act) return;
-  const run = async () => {
+  const token = captureOperationToken();
+  const run = async (opToken: OperationToken = token) => {
+    if (!isOperationCurrent(opToken)) {
+      MessagePlugin.warning($t('页面或租户已切换，操作已取消'));
+      return;
+    }
+    const scope = opToken.scope;
+    const path = operationPath(scope);
     try {
-      const res = await api.client.get(`${typePath.value}/Develop`, { params: { act } });
+      const res = await api.client.request(
+        scopeRequestConfig({ url: `${path}/Develop`, method: 'GET', params: { act } }, scope),
+      );
+      if (!isOperationCurrent(opToken)) return;
       MessagePlugin.success((res.data as { message?: string })?.message || '操作成功');
       if (act !== 'Backup') await loadData();
     } catch (ex) {
+      if (!isOperationCurrent(opToken)) return;
       MessagePlugin.error(ex instanceof Error ? ex.message : '操作失败');
     }
   };
@@ -1606,7 +1923,7 @@ function handleDevelop(data: { value?: string | number }) {
       title: '清空数据表',
       message: '将清空当前实体全部数据，且不可恢复。',
       word: '清空',
-      action: run,
+      action: (opToken) => run(opToken),
     });
     return;
   }
@@ -1615,13 +1932,12 @@ function handleDevelop(data: { value?: string | number }) {
       title: '还原备份',
       message: '将用备份覆盖当前实体数据，现有数据会丢失。',
       word: '还原',
-      action: run,
+      action: (opToken) => run(opToken),
     });
     return;
   }
-  void run();
+  void run(token);
 }
-
 function onRowDblclick(context: any) {
   if (state.pageSetting?.enableTableDoubleClick === false) return;
   const row = context?.row ?? context;
@@ -1653,8 +1969,23 @@ watch([formVisible, detailVisible], ([form, detail]) => {
   if (!form && !detail && !configMode.value) setAiPageContext({ page: 'list', mode: 'add', id: 0, query: currentQuery() });
 });
 
-// ── 生命周期 ──
-watch(typePath, () => {
+/** 切换页面或租户时清空旧页面状态，关闭并作废确认/弹窗，让在途请求与旧操作全部失效 */
+function resetPageState() {
+  operationEpoch++;
+  metaRequestId++;
+  dataRequestId++;
+  dialogRequestId++;
+  closeDanger();
+  formVisible.value = false;
+  formLoading.value = false;
+  formDirty.value = false;
+  clearForm();
+  detailVisible.value = false;
+  Object.keys(detailData).forEach((key) => delete detailData[key]);
+  importResult.visible = false;
+  pendingAction.value = null;
+  pendingActionToken = null;
+  pendingImportToken = null;
   pagination.current = 1;
   Object.keys(searchForm).forEach((key) => delete searchForm[key]);
   state.listFields = [];
@@ -1670,18 +2001,49 @@ watch(typePath, () => {
   selectedKeys.value = [];
   viewMode.value = 'table';
   resetAiPageContext();
-  void loadMeta();
-});
+}
+
+/** 把当前路径与租户写入请求作用域；tenantId 只透传，权限仍由服务端判断 */
+function syncRequestScope() {
+  const path = typePath.value;
+  setPageRequestScope(path, { tenantId: isTenantUserScopePath(path) ? tenantId.value : undefined });
+}
+
+// ── 生命周期 ──
+watch(
+  () => [typePath.value, tenantId.value] as const,
+  ([path], [oldPath]) => {
+    // 普通实体页的 URL tenantId 不参与请求作用域；同路由仅 query 变化时保留已填筛选与页面状态
+    if (path === oldPath && !isTenantUserScopePath(path)) {
+      syncRequestScope();
+      return;
+    }
+    resetPageState();
+    // 元数据缓存不按租户隔离；切租户时必须丢弃旧缓存/旧在途请求，重新按新作用域加载
+    clearPageMetaCache(typePath.value);
+    syncRequestScope();
+    void loadMeta();
+  },
+);
 
 onMounted(() => {
   unregisterAiFill = registerAiFillTarget(applyAiValues);
   registerToolbarRenderer('refresh', () => loadData());
+  syncRequestScope();
   void loadMeta();
   window.addEventListener('resize', onChartResize);
   window.addEventListener('beforeunload', onBeforeUnload);
 });
 
 onBeforeUnmount(() => {
+  clearPageRequestScope(typePath.value);
+  operationEpoch++;
+  dataRequestId++;
+  metaRequestId++;
+  dialogRequestId++;
+  closeDanger();
+  pendingActionToken = null;
+  pendingImportToken = null;
   unregisterAiFill?.();
   resetAiPageContext();
   window.removeEventListener('resize', onChartResize);
@@ -1694,6 +2056,45 @@ onBeforeUnmount(() => {
 <style scoped>
 .dynamic-page {
   padding: 0 4px 16px;
+}
+.list-page-header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
+  min-width: 0;
+  padding: 0 0 12px;
+}
+.list-page-title {
+  flex: 1 1 auto;
+  min-width: 0;
+  margin: 0;
+  font-size: 20px;
+  font-weight: 600;
+  line-height: 1.4;
+  color: var(--td-text-color-primary);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.list-page-remark {
+  flex: 0 1 auto;
+  max-width: 60%;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 13px;
+  line-height: 1.4;
+  color: var(--td-text-color-secondary);
+}
+@media (max-width: 640px) {
+  .list-page-header {
+    gap: 8px;
+  }
+  .list-page-remark {
+    max-width: 55%;
+  }
 }
 .page-skeleton {
   padding: 16px;

@@ -47,6 +47,25 @@ describe('搜索参数', () => {
     expect(hasSearchConditions({ Name: 'abc' })).toBe(true);
   });
 
+  it('租户成员页排除租户参数，分页与排序也不算独立业务条件', () => {
+    const fields = [field({ name: 'TenantId', displayName: '租户' }), field({ name: 'Name', displayName: '名称' })];
+    const member = { excludeTenant: true };
+    expect(hasSearchConditions({ TenantId: 9 }, member)).toBe(false);
+    expect(hasSearchConditions({ tenantid: 9 }, member)).toBe(false);
+    expect(hasSearchConditions({ TENANTID: 9 }, member)).toBe(false);
+    expect(hasSearchConditions({ pageIndex: 2, pageSize: 20, sort: 'Name', desc: false }, member)).toBe(false);
+    expect(hasSearchConditions({ TenantId: 9, Name: 'abc' }, member)).toBe(true);
+    expect(describeSearchConditions(fields, { TenantId: 9, Name: 'abc' }, member)).toEqual(['名称: abc']);
+  });
+
+  it('普通实体页的 TenantId 是有效业务筛选', () => {
+    const fields = [field({ name: 'TenantId', displayName: '租户' }), field({ name: 'Name', displayName: '名称' })];
+    expect(hasSearchConditions({ TenantId: 9 })).toBe(true);
+    expect(hasSearchConditions({ TENANTID: 9 })).toBe(true);
+    expect(hasSearchConditions({ pageIndex: 2, pageSize: 20, sort: 'Name', desc: false })).toBe(false);
+    expect(describeSearchConditions(fields, { TenantId: 9 })).toEqual(['租户: 9']);
+  });
+
   it('识别布尔与多选字段', () => {
     expect(isBooleanSearchField(field({ typeName: 'Boolean' }))).toBe(true);
     expect(isBooleanSearchField(field({ typeName: 'Boolean', dataSource: { '1': '是' } }))).toBe(false);

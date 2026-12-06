@@ -132,18 +132,58 @@ export function searchPlaceholder(field: DataField): string {
   return translate('请输入{0}', label);
 }
 
-/** 是否有任何搜索条件 */
-export function hasSearchConditions(params: Record<string, unknown>): boolean {
-  return Object.keys(params).length > 0;
+/** 始终不参与业务筛选的键：分页与排序 */
+const NON_BUSINESS_KEYS = new Set(['page', 'pageindex', 'pagesize', 'sort', 'desc']);
+
+/** 业务筛选判断选项 */
+export interface BusinessFilterOptions {
+  /** 是否排除租户参数；仅租户成员页需要，普通实体页的 TenantId 是有效业务筛选 */
+  excludeTenant?: boolean;
 }
 
-/** 条件摘要：`名称: 值` 列表，用于删除全部确认 */
-export function describeSearchConditions(fields: DataField[], form: Record<string, unknown>): string[] {
+/** 是否为租户参数键（大小写不敏感） */
+function isTenantSearchKey(key: string): boolean {
+  return key.toLowerCase() === 'tenantid';
+}
+
+/** 是否为非业务筛选键（大小写不敏感）；租户参数按调用方场景决定是否排除 */
+export function isNonBusinessSearchKey(key: string, options: BusinessFilterOptions = {}): boolean {
+  if (NON_BUSINESS_KEYS.has(key.toLowerCase())) return true;
+  return options.excludeTenant === true && isTenantSearchKey(key);
+}
+
+/**
+ * 是否至少有一个独立的业务筛选条件
+ *
+ * @param params 搜索/删除参数
+ * @param options 业务筛选选项；租户成员页需排除 TenantId 变体
+ */
+export function hasSearchConditions(
+  params: Record<string, unknown>,
+  options: BusinessFilterOptions = {},
+): boolean {
+  return Object.keys(params).some((key) => !isNonBusinessSearchKey(key, options));
+}
+
+/**
+ * 条件摘要：`名称: 值` 列表，用于删除全部确认；只展示独立业务条件
+ *
+ * @param fields 搜索字段
+ * @param form 搜索表单
+ * @param options 业务筛选选项；租户成员页需排除 TenantId 变体
+ */
+export function describeSearchConditions(
+  fields: DataField[],
+  form: Record<string, unknown>,
+  options: BusinessFilterOptions = {},
+): string[] {
   const params = buildSearchParams(fields, form);
   const labels = new Map<string, string>();
   for (const field of fields) {
     labels.set(field.name, field.displayName || field.name);
     if (isRangeField(field)) labels.set(field.end, `${field.displayName || field.name}（止）`);
   }
-  return Object.entries(params).map(([key, value]) => `${labels.get(key) ?? key}: ${String(value)}`);
+  return Object.entries(params)
+    .filter(([key]) => !isNonBusinessSearchKey(key, options))
+    .map(([key, value]) => `${labels.get(key) ?? key}: ${String(value)}`);
 }

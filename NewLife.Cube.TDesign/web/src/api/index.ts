@@ -11,6 +11,7 @@ import { MessagePlugin } from 'tdesign-vue-next';
 import { createCubeApi } from '@newlifex/cube';
 import { languageHeaders } from '@/utils/language';
 import { tenantHeaders } from '@/utils/tenant';
+import { applyPageRequestScope } from '@/utils/pageScope';
 import { isAuthPath } from '@/utils/redirect';
 
 let lastErrorAt = 0;
@@ -27,6 +28,8 @@ function notifyError(message: string) {
 
 export const api = createCubeApi({
   baseURL: '',
+  // 动态页面从路由带入的 tenantId 只附加到该实体页请求，服务端仍负责最终校验
+  onRequestHook: (config) => applyPageRequestScope(config),
   // 服务端按 Accept-Language 解析菜单/元数据/消息语言；X-Tenant 传递多租户编码
   additionalRequestHeaders: () => ({ ...languageHeaders(), ...tenantHeaders() }),
   onUnauthorized: () => {
