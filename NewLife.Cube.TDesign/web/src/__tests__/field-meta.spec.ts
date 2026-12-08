@@ -55,19 +55,22 @@ describe('搜索项类型判定', () => {
 });
 
 describe('关联表检索', () => {
-  it('用户走专用接口，其它实体按实体名推导', () => {
+  it('用户走专用接口，其它实体走带 /api 前缀的 Admin 列表', () => {
     expect(providerSearchPath({ entity: 'User' })).toBe('/Cube/UserSearch');
-    expect(providerSearchPath({ entity: 'Tenant' })).toBe('/Admin/Tenant');
+    expect(providerSearchPath({ entity: 'Tenant' })).toBe('/api/Admin/Tenant');
     expect(providerSearchPath(null)).toBe('');
   });
 
-  it('关联行按 display 生成选项，主键转数值', () => {
+  it('关联行取显示名作为搜索值（关联键字段做模糊匹配）', () => {
     const provider = { entity: 'Tenant', key: 'Id', display: 'Name' };
-    expect(mapProviderOption({ Id: 7, Name: '总部' }, provider)).toEqual({ value: 7, label: '总部' });
+    // 值班是显示名而非主键：提交主键会变成精确等值，查不到任何行
+    expect(mapProviderOption({ Id: 7, Name: '总部' }, provider)).toEqual({ value: '总部', label: '总部' });
     // 行数据为 camelCase 时同样命中
-    expect(mapProviderOption({ id: '9', name: '分部' }, provider)).toEqual({ value: 9, label: '分部' });
-    // 主键缺失丢弃
-    expect(mapProviderOption({ Name: '无主键' }, provider)).toBeNull();
+    expect(mapProviderOption({ id: '9', name: '分部' }, provider)).toEqual({ value: '分部', label: '分部' });
+    // 显示名缺失时退回关联键
+    expect(mapProviderOption({ Id: 11 }, provider)).toEqual({ value: 11, label: '11' });
+    // 既不显示名也无主键时丢弃
+    expect(mapProviderOption({}, provider)).toBeNull();
   });
 });
 

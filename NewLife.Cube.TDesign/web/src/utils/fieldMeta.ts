@@ -153,16 +153,19 @@ export function isRemoteMapSearchField(field: DataField | null | undefined): boo
 }
 
 /**
- * 关联表列表接口地址：用户走服务接口 `/Cube/UserSearch`，其余按实体名推导实体列表端点。
+ * 关联表列表接口地址：用户走服务接口 `/Cube/UserSearch`，其余走实体列表端点（浏览器地址需带 /api 前缀）。
+ *
+ * 主仓实体列表的 API 路由是 `/api/[area]/[controller]`，控制器都在 Admin 区域，
+ * 因此返回 `/api/Admin/{entity}`；`mapProvider.table` 只用于展示/兜底，不作为路由段。
  *
  * @param provider 关联表信息
- * @returns 检索接口地址
+ * @returns 检索接口地址；无 entity 时返回空串
  */
 export function providerSearchPath(provider: MapProviderMeta | null | undefined): string {
   const entity = String(provider?.entity ?? '').trim();
   if (!entity) return '';
   if (isUserProvider(provider)) return '/Cube/UserSearch';
-  return `/Admin/${entity}`;
+  return `/api/Admin/${entity}`;
 }
 
 /** 关联表是否用户（走专用模糊检索接口） */
@@ -172,11 +175,14 @@ export function isUserProvider(provider: MapProviderMeta | null | undefined): bo
 }
 
 /**
- * 关联表行 → 下拉选项；显示字段缺失时依次回退 `displayName` / `name` / 主键。
+ * 生成关联行下拉选项；显示名缺失时回退 `displayName` / `name` / `code` / 关联键。
+ *
+ * 搜索值取 `mapProvider.display` 对应的**显示名**而非主键：搜索列的过滤参数是关联键字段名
+ * （如 `UserName`），后端按该字段做模糊匹配，提交主键只会变成精确等值、查不到任何行。
  *
  * @param row 数据行
  * @param provider 关联表信息
- * @returns `{ value, label }`；主键缺失时返回 null
+ * @returns `{ value, label }`；关联键缺失时返回 null
  */
 export function mapProviderOption(
   row: Record<string, unknown>,
@@ -185,16 +191,18 @@ export function mapProviderOption(
   if (!row || typeof row !== 'object') return null;
   const keyName = provider?.key || 'Id';
   const raw = readMeta(row, keyName) ?? readMeta(row, 'id');
+
+  const display =
+    (provider?.display ? firstText(row, [provider.display]) : '') ||
+    firstText(row, ['displayName', 'name', 'code']);
+
+  if (display) return { value: display, label: display };
   if (raw === undefined || raw === null || String(raw).trim() === '') return null;
 
-  const label =
-    (provider?.display ? firstText(row, [provider.display]) : '') ||
-    firstText(row, ['displayName', 'name', 'code']) ||
-    String(raw);
-
+  // 显示名缺失（后端未返回该列）时退回关联键，至少保证可选
   const numeric = Number(raw);
   const value = Number.isFinite(numeric) && String(raw).trim() !== '' ? numeric : String(raw);
-  return { value, label };
+  return { value, label: String(raw) };
 }
 
 /**

@@ -1,7 +1,11 @@
 /**
- * 搜索区字段判定与参数构建。
+ * 搜索项的判定与参数构建。
  *
- * 后端 /meta 下发的 search 字段约定：
+ * `/meta.search` 下发的字段经过 SPA-20r 约定后，渲染与参数构建需保持同一口径：
+ * - 无数据源、无映射的纯数值列（`isBareNumericSearchField`）界面不渲染，也不参与请求参数；
+ * - 关联键字段（mapProvider 无数据源）提交显示名，后端按关联键字段做模糊匹配。
+ *
+ * 字段类型判定沿用以下口径：
  * - kind=keyword：统一关键字框（字段名通常是 q）
  * - kind=range：区间搜索，start 字段名即字段 name，end 为区间结束参数名
  * - dataSource / lovCode / typeName：决定枚举、多选、LOV、布尔、数值、日期与地区控件
@@ -10,6 +14,7 @@
  * 多选值提交为逗号串，与后端 `roleId=1,2` 的解析口径一致。
  */
 import type { DataField } from '@newlifex/cube';
+import { isBareNumericSearchField } from '@/utils/fieldMeta';
 import { translate } from '@/utils/i18n';
 
 /** 是否关键字字段 */
@@ -85,6 +90,16 @@ export function isEmptySearchValue(value: unknown): boolean {
   if (typeof value === 'string') return value.trim() === '';
   if (Array.isArray(value)) return value.length === 0;
   return false;
+}
+
+/**
+ * 过滤掉界面不渲染的搜索字段（裸数值列），供表单参数构建统一使用。
+ *
+ * @param fields 搜索字段元数据
+ * @returns 实际参与渲染与查询的字段
+ */
+export function visibleSearchFields(fields: DataField[]): DataField[] {
+  return (fields ?? []).filter((field) => !isKeywordField(field) && !isBareNumericSearchField(field));
 }
 
 /**
