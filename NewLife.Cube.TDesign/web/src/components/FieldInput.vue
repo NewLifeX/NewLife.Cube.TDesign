@@ -4,8 +4,16 @@
   富文本/Markdown/Json/颜色/图标/Map；上传带类型与大小提示。
 -->
 <template>
+  <!-- Cron 表达式（ItemType=cron）：六段输入 + 模板 + 人话预览，不能用纯文本框 -->
+  <CronEditor
+    v-if="isCronField"
+    :model-value="modelValue == null ? '' : String(modelValue)"
+    :disabled="disabled"
+    @update:model-value="(v: string) => emit('update:modelValue', v)"
+  />
+
   <!-- 地区级联（ItemType=area/area1~4）：按层级渲染多级下拉，提交最后一级编号 -->
-  <div v-if="wt === 'area'" class="field-area">
+  <div v-else-if="wt === 'area'" class="field-area">
     <t-select
       v-for="(levelOptions, level) in areaOptions"
       :key="level"
@@ -249,8 +257,7 @@
 <script setup lang="ts">
 import { computed, onMounted, ref, watch } from 'vue';
 import { MessagePlugin } from 'tdesign-vue-next';
-import type { AreaOption, DataField, TimeSpanParts, TimeSpanUnit } from '@newlifex/cube';
-import {
+import type { AreaOption, DataField, TimeSpanParts, TimeSpanUnit } from '@newlifex/cube';import {
   createAreaCascade,
   joinTimeSpan,
   resolveWidget,
@@ -258,6 +265,7 @@ import {
   timeSpanUnitOfDescription,
 } from '@newlifex/cube';
 import { api } from '@/api';
+import CronEditor from '@/components/CronEditor.vue';
 import { renderAiMarkdown } from '@/utils/aiMarkdown';
 import { resolveIconComponent } from '@/utils/icons';
 import { iconOptions } from '@/utils/icons';
@@ -280,6 +288,9 @@ const emit = defineEmits<{ 'update:modelValue': [v: any] }>();
 const mapping = computed(() => resolveWidget(props.field));
 const wt = computed(() => mapping.value.widget);
 const label = computed(() => props.field.displayName || props.field.name);
+
+/** 是否 Cron 字段（后端 `itemType=cron`）：走专用编辑器而非纯文本框 */
+const isCronField = computed(() => String(props.field?.itemType ?? '').trim().toLowerCase() === 'cron');
 const editorMode = ref<'edit' | 'preview'>('edit');
 const jsonError = ref('');
 
