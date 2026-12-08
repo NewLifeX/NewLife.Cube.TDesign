@@ -79,6 +79,32 @@ const routes: RouteRecordRaw[] = [
         meta: { title: '安全设置' },
       },
       {
+        path: 'account/tenants',
+        name: 'MyTenants',
+        component: () => import('@/views/account/tenants.vue'),
+        meta: { title: '我的租户' },
+      },
+      {
+        // 租户成员管理：从「我的租户」行进入，tenantId 走查询参数
+        path: 'account/tenant-members',
+        name: 'TenantMembers',
+        component: () => import('@/views/account/tenant-members.vue'),
+        meta: { title: '成员管理' },
+      },
+      {
+        path: 'account/tenants',
+        name: 'MyTenants',
+        component: () => import('@/views/account/tenants.vue'),
+        meta: { title: '我的租户' },
+      },
+      {
+        // 租户成员管理：从「我的租户」行进入，tenantId 走查询参数
+        path: 'account/tenant-members',
+        name: 'TenantMembers',
+        component: () => import('@/views/account/tenant-members.vue'),
+        meta: { title: '成员管理' },
+      },
+      {
         path: 'notify',
         name: 'Notify',
         component: () => import('@/views/notify/index.vue'),
