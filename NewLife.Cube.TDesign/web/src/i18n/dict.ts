@@ -722,6 +722,7 @@ export const DICT: Record<string, string> = {
   "数据表": "Tables",
   "实体": "Entities",
   "连接名": "Connection",
+  "连接字符串": "Connection String",
   "驱动": "Driver",
   "版本": "Version",
   "压缩数据库": "Compact database",

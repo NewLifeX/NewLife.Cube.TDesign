@@ -140,6 +140,8 @@ import { translate as $t } from '@/utils/i18n';
 interface DbItem {
   name?: string;
   Name?: string;
+  connStr?: string;
+  ConnStr?: string;
   type?: string;
   Type?: string;
   version?: string;
@@ -215,6 +217,7 @@ const lovKeyword = ref('');
 
 const dbColumns = [
   { colKey: 'name', title: $t('连接名'), minWidth: 160 },
+  { colKey: 'connStr', title: $t('连接字符串'), minWidth: 240, ellipsis: { showTitle: true } },
   { colKey: 'type', title: $t('类型'), width: 110 },
   { colKey: 'version', title: $t('版本'), minWidth: 160 },
   { colKey: 'tables', title: $t('数据表'), width: 90, align: 'right' as const },
@@ -268,6 +271,7 @@ async function loadDatabases() {
       const row = item as Record<string, unknown>;
       return {
         name: valueOf(row, 'name', 'Name', ''),
+        connStr: valueOf(row, 'connStr', 'ConnStr', ''),
         type: valueOf(row, 'type', 'Type', ''),
         version: valueOf(row, 'version', 'Version', ''),
         tables: valueOf(row, 'tables', 'Tables', 0),
