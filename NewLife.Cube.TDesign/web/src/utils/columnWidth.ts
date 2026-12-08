@@ -1,28 +1,31 @@
 /**
  * 列表列宽：最小/最大区间自适应（SPA-21s）。
  *
- * 后端 `ListField.MinWidth` / `ColumnMaxWidth` 以元数据 `minWidth` / `columnMaxWidth` 下发。
- * 约定：
- * - 未声明区间的列保持原宽度（由共享包 `resolveColumnWidth` 给出，可能为 undefined 表示自适应）；
- * - 声明区间的列切到 auto 列宽（宽度 = minWidth），内容长时由表格撑到上限，超过上限省略并悬浮看全文；
+ * 后端 `ListField.MinWidth` / `ColumnMaxWidth` 以元数据 `minWidth` / `columnMaxWidth` 下发。约定：
+ * - 未声明区间的列保持原宽度（由共享包 `resolveColumnWidth` 给出，可能是固定像素或 undefined 自适应）；
+ * - 声明区间的列不输出固定列宽，交给表格按内容撑开，并在最小/最大之间取值；
+ * - 内容超过上限时省略，悬浮显示全文；
  * - 区间相等等价于固定宽度。
  *
- * TDesign 表格不提供 CSS min-width/max-width 列约束，这里把区间翻译成列配置：
- * `width = minWidth`、`ellipsis` 承接省略与悬浮全文、`resizable` 允许人工微调。
+ * TDesign 表格没有列级 min/max CSS 约束，因此区间列用「不设 width + ellipsis(showTitle)」实现自适应与
+ * 省略/悬浮，上限由列样式里的 `max-width` 硬截断（见 `widthRangeStyle`）。自适应列不允许拖动
+ * （拖动会写成固定像素，与区间语义冲突）。
  */
 import type { DataField } from '@newlifex/cube';
 import { resolveWidthRange } from '@/utils/fieldMeta';
 
 /** 列宽解析结果 */
 export interface ColumnWidthConfig {
-  /** 列宽（像素）；undefined 表示交给表格自适应 */
+  /** 列宽（像素）；undefined 表示交给表格按内容自适应（区间列一律不输出固定宽度） */
   width?: number;
-  /** 是否按区间自适应（内容可撑开、超上限省略） */
+  /** 是否区间自适应（内容可撑开、超上限省略并可悬浮看全文） */
   adaptive: boolean;
-  /** 是否固定宽度（区间相等，或未声明但共享包给了固定像素） */
+  /** 是否固定宽度（区间相等，或未声明区间但共享包给了固定像素） */
   fixed: boolean;
   /** 是否声明了区间 */
   declared: boolean;
+  /** 上限宽度（像素），用于列样式硬截断 */
+  maxWidth?: number;
 }
 
 /**
@@ -45,13 +48,12 @@ export function resolveColumnWidthConfig(
   if (range.min && range.max && range.min === range.max) {
     return { width: range.min, adaptive: false, fixed: true, declared: true };
   }
-  // 只有上限：按自适应处理，起点回退到原宽度或上限
-  const width = range.min ?? fallback ?? range.max;
-  return { width, adaptive: true, fixed: false, declared: true };
+  // 区间自适应：不输出固定宽度，由 min/max 约束（max 通过列样式硬截断）
+  return { width: undefined, adaptive: true, fixed: false, declared: true, maxWidth: range.max };
 }
 
 /**
- * 由区间生成列宽样式（用于统计行等自绘表格与列宽保持一致）。
+ * 区间列的 CSS 约束：最小/最大宽度，超过上限省略并可悬浮看全文。
  *
  * @param field 列表字段元数据
  * @returns CSS 样式对象；未声明区间时返回空对象
@@ -61,6 +63,41 @@ export function widthRangeStyle(field: DataField): Record<string, string> {
   if (!range) return {};
   const style: Record<string, string> = {};
   if (range.min) style.minWidth = `${range.min}px`;
-  if (range.max) style.maxWidth = `${range.max}px`;
+  if (range.max) {
+    style.maxWidth = `${range.max}px`;
+    style.overflow = 'hidden';
+    style.textOverflow = 'ellipsis';
+    style.whiteSpace = 'nowrap';
+  }
   return style;
+}
+
+/**
+ * 把样式对象序列化为 CSS 声明块。
+ *
+ * @param style 样式对象（camelCase 键）
+ * @returns `min-width: 120px; max-width: 260px;` 形式的声明串
+ */
+export function styleDeclarations(style: Record<string, string>): string {
+  return Object.entries(style)
+    .map(([key, value]) => `${key.replace(/[A-Z]/g, (ch) => `-${ch.toLowerCase()}`)}: ${value};`)
+    .join(' ');
+}
+
+/**
+ * 生成区间列的样式表：为每个声明了上限的列输出 `.cube-table-scroll .cube-col-{name} { … }`。
+ *
+ * @param fields 展示字段（字段名 + 元数据）
+ * @returns CSS 文本；没有区间列时返回空串
+ */
+export function buildColumnRangeCss(fields: Array<{ name: string; field: DataField }>): string {
+  const rules: string[] = [];
+  for (const item of fields) {
+    const config = resolveColumnWidthConfig(item.field);
+    if (!config.adaptive) continue;
+    const style = widthRangeStyle(item.field);
+    if (!Object.keys(style).length) continue;
+    rules.push(`.cube-table-scroll .cube-col-${item.name} { ${styleDeclarations(style)} }`);
+  }
+  return rules.join('\n');
 }

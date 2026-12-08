@@ -69,6 +69,7 @@
 
         <!-- 图表视图：图表按钮仅在 /charts 有数据时出现，避免每个列表多一个空入口 -->
         <t-card v-if="viewMode === 'chart'" class="chart-card">
+          <t-alert v-if="chartError" theme="warning" :message="chartError" class="page-alert" data-testid="chart-error" />
           <div v-if="chartList.length">
             <div
               v-for="(_, idx) in chartList"
@@ -163,7 +164,7 @@
 
         <!-- 数据表格：窄屏横向滚动，操作列固定 -->
         <div class="cube-table-scroll" :class="{ 'cube-audit-table': auditMode }">
-          <t-table
+          <component :is="'style'" v-if="columnRangeCss">{{ columnRangeCss }}</component>          <t-table
             v-show="viewMode === 'table'"
             :data="tableData"
             :columns="columns"
@@ -389,8 +390,8 @@ import { registerAiFillTarget } from '@/utils/aiFormBridge';
 import { resetAiPageContext, setAiPageContext } from '@/utils/aiContext';
 import { renderAiMarkdown } from '@/utils/aiMarkdown';
 import { auditColumnKind, isAuditLogPage } from '@/utils/audit';
-import { chartListHasMap, ensureChinaMap, hasChartData, prepareChartOption } from '@/utils/chart';
-import { resolveColumnWidthConfig } from '@/utils/columnWidth';
+import { chartListHasMap, chartPlaceholder, ensureChinaMap, hasChartData, prepareChartOption } from '@/utils/chart';
+import { buildColumnRangeCss, resolveColumnWidthConfig } from '@/utils/columnWidth';
 import {
   cellClassOf,
   cellColorOf,
@@ -437,7 +438,7 @@ import {
   type PageRequestScope,
 } from '@/utils/pageScope';
 import { sanitizeHtml } from '@/utils/sanitize';
-import { buildSearchParams, describeSearchConditions, hasSearchConditions } from '@/utils/search';
+import { buildSearchParams, describeSearchConditions, hasSearchConditions, visibleSearchFields } from '@/utils/search';
 import { buildTreeRows, collectTreeKeys, detectTreeField } from '@/utils/tree';
 
 const route = useRoute();
@@ -565,6 +566,8 @@ const viewMode = ref<'table' | 'chart'>('table');
 // ── 搜索 ──
 const searchForm = reactive<Record<string, unknown>>({});
 const searchFields = computed(() => state.searchFields.map((item) => item.field));
+/** 参与渲染与查询的搜索字段：裸数值列整项剔除（与 SearchBar 口径一致） */
+const conditionSearchFields = computed(() => visibleSearchFields(searchFields.value));
 const showSearch = computed(() => state.pageSetting?.enableNavbar !== false);
 /** 租户成员页 vs 普通实体页：只有成员页排除 TenantId 业务筛选 */
 const isTenantMemberPage = computed(() => isTenantUserScopePath(typePath.value));
@@ -619,6 +622,8 @@ let chartTimer: ReturnType<typeof setTimeout> | null = null;
 /** 是否渲染图表入口：挂载时探测 /charts，无数据不显示按钮（SPA-30r） */
 const chartProbed = ref(false);
 const chartAvailable = computed(() => chartProbed.value && hasChartData(chartList.value));
+/** 地图等图表渲染失败时的占位文案（空串表示无错误） */
+const chartError = ref('');
 
 /** 审计日志页（SPA-66r）：按用途排版，结论列醒目、详情列给足宽度 */
 const auditMode = computed(() => isAuditLogPage(state.entity?.name, typePath.value));
@@ -715,6 +720,11 @@ function onColumnPrefsChange(prefs: ColumnPrefs) {
 // ── 表格列 ──
 const rowKeyName = computed(() => resolveRowKeyName(tableData.value));
 
+/** 区间列的最小/最大宽度约束（TDesign 无列级 CSS 约束，注入到表格作用域） */
+const columnRangeCss = computed(() =>
+  buildColumnRangeCss(displayFields.value.map((field) => ({ name: field.name, field }))),
+);
+
 const columns = computed(() => {
   const audit = auditMode.value;
   const list: any[] = displayFields.value.map((field) => {
@@ -724,14 +734,16 @@ const columns = computed(() => {
     const column: Record<string, unknown> = {
       colKey: field.name,
       title: field.header || field.displayName || field.name,
+      // 区间列不输出固定宽度（交给表格按内容撑开，上限由列样式硬截断）；未声明列保持原宽度
       width: widthConfig.width,
-      // 区间自适应：声明了区间的列允许按内容撑开并在超上限时省略，悬浮看全文
-      ellipsis: !isHtmlField(field) && !isMarkdownField(field),
+      // 区间列省略并悬浮看全文：内容超上限时显示 title
+      ellipsis: widthConfig.adaptive ? { showTitle: true } : !isHtmlField(field) && !isMarkdownField(field),
       align: kind === 'conclusion' ? 'center' : resolveColumnAlign(field),
       sortable: true,
       sorter: true,
       fixed: field.fixed,
-      resizable: widthConfig.declared || widthConfig.fixed,
+      // 区间列不允许拖动：拖动会写成固定像素，与自适应语义冲突
+      resizable: !widthConfig.adaptive && (widthConfig.declared || widthConfig.fixed),
       cell: (_h: any, { row }: any) => cellRender(field, row),
       className: [`cube-col-${field.name}`, widthConfig.adaptive ? 'cube-col-adaptive' : '', kind ? `cube-audit-${kind}` : '']
         .filter(Boolean)
@@ -1173,19 +1185,26 @@ watch(viewMode, (mode) => {
 function setChartRef(el: HTMLElement | null, idx: number) {
   if (!el) return;
   if (chartTimer) clearTimeout(chartTimer);
+  const item = chartList.value[idx];
   chartTimer = setTimeout(() => {
     if (chartInstances.value[idx]) chartInstances.value[idx].dispose();
     const instance = markRaw(echarts.init(el)) as any;
-    const option = prepareChartOption(chartList.value[idx]);
-    // 地图系列：注册仓库内自带的离线 GeoJSON，再渲染（不依赖任何在线地图服务）
-    if (chartListHasMap([chartList.value[idx]])) {
-      void ensureChinaMap(instance, (name, geo) => echarts.registerMap(name, geo as any)).then(() => {
-        if (!instance.isDisposed?.()) instance.setOption(option as any);
-      });
-    } else {
-      instance.setOption(option as any);
-    }
     chartInstances.value[idx] = instance;
+    chartError.value = '';
+    // 地图系列：注册仓库内自带的离线 GeoJSON，再渲染（不依赖任何在线地图服务）
+    if (chartListHasMap([item])) {
+      ensureChinaMap((name, geo) => echarts.registerMap(name, geo as any))
+        .then(() => {
+          if (!instance.isDisposed()) instance.setOption(prepareChartOption(item) as any);
+        })
+        .catch(() => {
+          // 注册失败不能白屏：给出业务提示占位
+          chartError.value = $t('地图加载失败，暂时无法渲染地图图表');
+          if (!instance.isDisposed()) instance.setOption(chartPlaceholder(chartError.value) as any);
+        });
+    } else {
+      instance.setOption(prepareChartOption(item) as any);
+    }
     chartTimer = null;
   }, 0);
 }
@@ -1858,12 +1877,13 @@ function toolbarButtonTheme(item: ToolbarItem): 'default' | 'primary' | 'danger'
 
 /** 只需搜索条件：排序不参与“是否有条件”的判断，避免仅排序就允许删除全部 */
 function currentQuery(): Record<string, unknown> {
-  return buildSearchParams(searchFields.value, searchForm);
+  return buildSearchParams(conditionSearchFields.value, searchForm);
 }
 
 /** 列表与导出请求参数：搜索条件 + 当前排序 */
 function queryParams(): Record<string, unknown> {
-  const params = currentQuery();
+  // 与 SearchBar 渲染保持一致：裸数值列不显示也不参与查询，避免历史残留值继续过滤
+  const params = buildSearchParams(conditionSearchFields.value, searchForm);
   const sort = (searchForm as Record<string, unknown>).sort;
   if (typeof sort === 'string' && sort) {
     params.sort = sort;
@@ -2555,10 +2575,12 @@ onBeforeUnmount(() => {
   }
 }
 
-/* 声明 minWidth / columnMaxWidth 的列：按内容自适应，超出上限省略并悬浮看全文（SPA-21s） */
+/* 声明 minWidth / columnMaxWidth 的列：不设固定宽度，按 min/max 约束自适应（SPA-21s）。
+   具体 min-width / max-width 由列样式表按字段注入；这里给出上限时的省略与不换行。 */
 .cube-table-scroll :deep(.cube-col-adaptive) {
-  white-space: normal;
-  word-break: break-word;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 /* 审计日志页（SPA-66r）：结论列居中、醒目；详情列放宽并允许换行阅读 */
@@ -2573,6 +2595,10 @@ onBeforeUnmount(() => {
   white-space: normal;
   word-break: break-word;
   line-height: 1.6;
+  /* 详情列恒为区间列（后端给 MinWidth/ColumnMaxWidth）：覆盖 .cube-col-adaptive 的单行省略，允许换行阅读 */
+  max-width: none !important;
+  overflow: visible !important;
+  text-overflow: clip !important;
 }
 </style>
 

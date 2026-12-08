@@ -35,9 +35,21 @@ describe('按用途设计页面 - 审计日志', () => {
     expect(isAuditLogPage('User', '/Admin/User')).toBe(false);
   });
 
-  it('结论列与详情列分类', () => {
-    expect(auditColumnKind({ name: 'Success', typeName: 'Boolean' } as DataField)).toBe('conclusion');
-    expect(auditColumnKind({ name: 'Remark', typeName: 'String' } as DataField)).toBe('detail');
-    expect(auditColumnKind({ name: 'Action', typeName: 'String' } as DataField)).toBe('');
+  it('真实日志列里结论列命中 Success / Result / Kind，详情列命中 Remark', () => {
+    const fields: DataField[] = ['Type', 'Kind', 'Action', 'Remark', 'Success', 'CreateTime'].map((name) => ({
+      name,
+      typeName: name === 'Success' ? 'Boolean' : 'String',
+    }));
+    const kinds = Object.fromEntries(fields.map((f) => [f.name, auditColumnKind(f)]));
+    expect(kinds.Kind).toBe('conclusion');
+    expect(kinds.Success).toBe('conclusion');
+    expect(kinds.Remark).toBe('detail');
+    expect(kinds.Action).toBe('');
+    expect(kinds.Type).toBe('');
+  });
+
+  it('主仓把 Success 改名为 Result 后仍识别为结论列', () => {
+    expect(auditColumnKind({ name: 'Result', typeName: 'Boolean' } as DataField)).toBe('conclusion');
+    expect(auditColumnKind({ name: 'status', typeName: 'String' } as DataField)).toBe('conclusion');
   });
 });

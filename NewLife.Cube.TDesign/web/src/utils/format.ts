@@ -12,7 +12,15 @@ export function rawFieldValue(record: Record<string, unknown> | null | undefined
   if (!record || !field) return undefined;
   if (field.valueField) {
     const value = getFieldValue(record, field.valueField);
-    if (value !== undefined && value !== null && value !== '') return value;
+    if (value !== undefined && value !== null && value !== '') {
+      // 关联列（如 UserName）同时回填关联键（UserId），供模板里的成员管理/详情链接使用
+      if (field.mapField) {
+        const mapName = String(field.mapField);
+        const mapKey = Object.keys(record).find((key) => key.toLowerCase() === mapName.toLowerCase()) ?? mapName;
+        if (record[mapKey] === undefined || record[mapKey] === null) record[mapKey] = value;
+      }
+      return value;
+    }
   }
   return getFieldValue(record, field.name);
 }
