@@ -7,6 +7,7 @@
  */
 import { h, type VNode } from 'vue';
 import { registerPagePreset, type DataField, type PagePreset, type ToolbarItem } from '@newlifex/cube';
+import { Switch as TSwitch } from 'tdesign-vue-next';
 import {
   formatFieldValue,
   formatPercent,
@@ -24,12 +25,38 @@ import {
 } from './format';
 import { markdownToSafeText, sanitizeHtml } from './sanitize';
 
+/** 布尔单元格开关的选项 */
+export interface BoolSwitchOptions {
+  /** 是否可点击（只读/无权限时禁用） */
+  disabled: boolean;
+  /** 当前是否处于提交中 */
+  loading?: boolean;
+  /** 切换回调，参数为目标值 */
+  onChange: (next: boolean) => void;
+}
+
+/** 可用开关切换的字段名（大小写不敏感） */
+const SWITCHABLE_BOOL_NAMES = ['enable'];
+
+/** 判断是否是需要渲染成行内开关的布尔字段（只认 Enable） */
+export function isSwitchableBoolField(field: DataField): boolean {
+  const name = (field.name ?? '').trim().toLowerCase();
+  return SWITCHABLE_BOOL_NAMES.includes(name) && field.primaryKey !== true;
+}
+
 /** 单元格渲染上下文 */
 export interface CellRenderContext {
   /** 数据行 */
   row: Record<string, unknown>;
   /** 原始值 */
   value: unknown;
+  /** 布尔字段渲染为可点击开关时携带；缺省按普通布尔展示 */
+  boolSwitch?: BoolSwitchOptions;
+}
+
+/** 布尔真值判定（兼容 true/1/'1'/'true'） */
+function boolOn(value: unknown): boolean {
+  return value === true || value === 1 || value === '1' || value === 'true';
 }
 
 /** 单元格渲染器：返回 VNode/文本；返回 null 表示交回默认渲染 */
@@ -86,13 +113,28 @@ function text(value: string, className = ''): VNode {
 
 /** 注册内置渲染器 */
 export function registerBuiltinRenderers(): void {
-  registerCellRenderer('bool', (field, { value }) => {
-    const on = value === true || value === 1 || value === '1' || value === 'true';
+  registerCellRenderer('bool', (field, { value, boolSwitch }) => {
+    if (boolSwitch) {
+      const props: Record<string, unknown> = {
+        class: 'cell-bool-switch',
+        size: 'small',
+        value: boolOn(value),
+        disabled: boolSwitch.disabled,
+        loading: boolSwitch.loading === true,
+        onChange: (next: unknown) => {
+          // 开关受控于行数据，提交失败时不会自行改变；由调用方决定回填与刷新
+          const target = next === true || next === 'true';
+          if (target !== boolOn(value)) boolSwitch.onChange(target);
+        },
+      };
+      return h(TSwitch, props);
+    }
+    const on = boolOn(value);
     return h('span', { class: ['cell-bool', on ? 'is-on' : 'is-off'] }, on ? '✓' : '✗');
   });
 
   registerCellRenderer('row-color', (field, { value }) => {
-    const on = value === true || value === 1 || value === '1' || value === 'true';
+    const on = boolOn(value);
     return h('span', { class: ['cell-bool', on ? 'is-on' : 'is-off'] }, on ? '✓' : '✗');
   });
 

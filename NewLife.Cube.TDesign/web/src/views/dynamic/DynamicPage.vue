@@ -143,8 +143,8 @@
         <div v-if="selectedKeys.length" class="batch-bar">
           <span class="batch-count">{{ $t('已选') }} {{ selectedKeys.length }} {{ $t('项') }}</span>
           <t-space wrap>
-            <t-button v-if="enableField && showEdit" size="small" variant="outline" @click="confirmBatchEnable(true)">{{ $t('批量启用') }}</t-button>
-            <t-button v-if="enableField && showEdit" size="small" variant="outline" @click="confirmBatchEnable(false)">{{ $t('批量停用') }}</t-button>
+            <t-button v-if="canToggleEnable" size="small" variant="outline" @click="confirmBatchEnable(true)">{{ $t('批量启用') }}</t-button>
+            <t-button v-if="canToggleEnable" size="small" variant="outline" @click="confirmBatchEnable(false)">{{ $t('批量停用') }}</t-button>
             <t-button v-if="showDelete" size="small" theme="danger" variant="outline" @click="confirmBatchDelete">{{ $t('批量删除') }}</t-button>
             <t-button
               v-for="item in selectedToolbar"
@@ -420,7 +420,7 @@ import { resolveIconComponent } from '@/utils/icons';
 import { findMenuForPageHeader, menuRemarkOf, menuTitleOf } from '@/utils/menu';
 import { findModelKey, readRowId, resolveRowKeyName } from '@/utils/modelField';
 import { applyColumnPrefs, loadColumnPrefs, saveColumnPrefs, type ColumnPrefs } from '@/utils/prefs';
-import { getCellRenderer, getToolbarRenderer, registerToolbarRenderer } from '@/utils/renderers';
+import { getCellRenderer, getToolbarRenderer, isSwitchableBoolField, registerToolbarRenderer } from '@/utils/renderers';
 import {
   capturePageRequestScope,
   clearPageRequestScope,
@@ -545,6 +545,8 @@ const tableData = ref<Record<string, unknown>[]>([]);
 const loading = ref(false);
 const dataError = ref('');
 const selectedKeys = ref<(string | number)[]>([]);
+/** 行内开关提交中的主键集合，避免重复点击与重复请求 */
+const togglingKeys = ref<(string | number)[]>([]);
 const pagination = reactive({
   current: 1,
   pageSize: 20,
@@ -628,8 +630,12 @@ const selectedToolbar = computed(() =>
   customToolbar.value.filter((item) => item.requiresSelection || (item.include ?? []).some((key) => key.toLowerCase() === 'keys')),
 );
 const enableField = computed(() =>
-  allListFields.value.find((field) => ['enable', 'isenable', 'enabled'].includes((field.name ?? '').toLowerCase())),
+  allListFields.value.find(
+    (field) => isSwitchableBoolField(field) && (field.typeName ?? '').toLowerCase() === 'boolean',
+  ),
 );
+/** 行内启用/停用仅在对 Enable 布尔字段有编辑权限时开放（只读页不放开关） */
+const canToggleEnable = computed(() => !!enableField.value && canEdit.value);
 const exportOptions = EXPORT_FORMATS.map((item) => ({ content: item.label, value: item.key }));
 const developOptions = [
   { content: '备份数据', value: 'Backup' },
@@ -818,7 +824,7 @@ function cellRender(field: DataField, record: Record<string, unknown>) {
   // 注册渲染器优先；preset / 后端 view 指定
   const renderer = getCellRenderer(field.view) ?? (isVirtualField(field) ? getCellRenderer('virtual') : undefined);
   if (renderer) {
-    const rendered = renderer(field, { row: record, value });
+    const rendered = renderer(field, { row: record, value, boolSwitch: resolveBoolSwitch(field, record) });
     if (rendered !== null && rendered !== undefined) return rendered;
   }
 
@@ -826,6 +832,54 @@ function cellRender(field: DataField, record: Record<string, unknown>) {
   const color = cellColorOf(field);
   const extraClass = cellClassOf(field);
   return h('span', { class: extraClass || undefined, style: color ? { color } : undefined }, text);
+}
+
+// ── 行内启用 / 停用 ──
+/** 仅当字段是 Enable、行是真实实体数据且可编辑时，交给开关渲染器；否则返回 undefined 走原展示 */
+function resolveBoolSwitch(field: DataField, record: Record<string, unknown>) {
+  if (!isSwitchableBoolField(field) || !enableField.value) return undefined;
+  const id = readRowId(record);
+  if (id == null) return undefined;
+  return {
+    disabled: !canToggleEnable.value,
+    loading: togglingKeys.value.includes(id),
+    onChange: (next: boolean) => void toggleEnable(record, next),
+  };
+}
+
+/** 行内切换启用状态：只提交主键与 Enable 两个字段，成功后刷新列表 */
+async function toggleEnable(row: Record<string, unknown>, next: boolean) {
+  const field = enableField.value;
+  const id = readRowId(row);
+  if (!field || id == null) return;
+  if (!canToggleEnable.value) {
+    MessagePlugin.warning($t('当前账号没有修改权限'));
+    return;
+  }
+  if (togglingKeys.value.includes(id)) return;
+  if (!ensureTenantScopeForAction()) return;
+
+  const token = captureOperationToken();
+  const path = operationPath(token.scope);
+  const pkField = resolveRowKeyName([row]) || state.pkField;
+  const valueField = field.mapField || field.name;
+  togglingKeys.value = [...togglingKeys.value, id];
+  try {
+    await api.client.request(
+      scopeRequestConfig(
+        { url: `${path}/${encodeURIComponent(String(id))}`, method: 'put', data: { [pkField]: id, [valueField]: next } },
+        token.scope,
+      ),
+    );
+    if (!isOperationCurrent(token)) return;
+    MessagePlugin.success($t(next ? '启用成功' : '停用成功'));
+    await loadData();
+  } catch (ex) {
+    if (!isOperationCurrent(token)) return;
+    MessagePlugin.error(ex instanceof Error ? ex.message : $t(next ? '启用失败' : '停用失败'));
+  } finally {
+    togglingKeys.value = togglingKeys.value.filter((key) => key !== id);
+  }
 }
 
 // ── 数据加载 ──
@@ -1203,38 +1257,28 @@ function confirmBatchEnable(enable: boolean) {
   const field = enableField.value;
   if (!keys.length || !field) return;
   const path = typePath.value;
-  const pkField = state.pkField;
-  const valueField = field.mapField || field.name;
+  const action = enable ? 'enableSelect' : 'disableSelect';
+  const name = String(field.displayName || field.name || '');
   openDanger({
     title: enable ? '批量启用' : '批量停用',
-    message: `将${enable ? '启用' : '停用'}选中的 ${keys.length} 条数据。`,
+    message: `将${enable ? '启用' : '停用'}选中的 ${keys.length} 条数据（${name}）。`,
     action: async (token) => {
-      let success = 0;
-      let failed = 0;
-      for (const id of keys) {
-        // A→B→A 后租户相同但 epoch 已变，必须停止剩余请求
+      try {
+        const res = await api.client.request(
+          scopeRequestConfig(
+            { url: `${path}/${action}`, method: 'POST', data: { keys: keys.join(','), [state.pkField]: keys.join(',') } },
+            token.scope,
+          ),
+        );
         if (!isOperationCurrent(token)) return;
-        try {
-          await api.client.request(
-            scopeRequestConfig(
-              {
-                url: `${path}/${encodeURIComponent(String(id))}`,
-                method: 'put',
-                data: { [pkField]: id, [valueField]: enable },
-              },
-              token.scope,
-            ),
-          );
-          success++;
-        } catch {
-          failed++;
-        }
+        const message = (res as { data?: { message?: string } } | undefined)?.data?.message;
+        MessagePlugin.success(message || $t(enable ? '批量启用成功' : '批量停用成功'));
+        selectedKeys.value = [];
+        await loadData();
+      } catch (ex) {
+        if (!isOperationCurrent(token)) return;
+        MessagePlugin.error(ex instanceof Error ? ex.message : $t(enable ? '批量启用失败' : '批量停用失败'));
       }
-      if (!isOperationCurrent(token)) return;
-      if (failed) MessagePlugin.warning(`${success} 条成功，${failed} 条失败`);
-      else MessagePlugin.success(`${success} 条已${enable ? '启用' : '停用'}`);
-      selectedKeys.value = [];
-      await loadData();
     },
   });
 }

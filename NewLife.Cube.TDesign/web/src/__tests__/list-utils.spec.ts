@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { Switch as TSwitch } from 'tdesign-vue-next';
 import type { DataField } from '@newlifex/cube';
 import {
   buildSearchParams,
@@ -17,7 +18,7 @@ import {
   resolveRowClass,
 } from '@/utils/format';
 import { escapeHtml, markdownToSafeText, sanitizeHtml, validateUpload } from '@/utils/sanitize';
-import { getCellRenderer, getToolbarRenderer, registerCellRenderer, registerToolbarRenderer } from '@/utils/renderers';
+import { getCellRenderer, getToolbarRenderer, isSwitchableBoolField, registerCellRenderer, registerToolbarRenderer } from '@/utils/renderers';
 
 const field = (patch: Partial<DataField>): DataField => ({ name: 'Value', typeName: 'String', ...patch });
 
@@ -138,5 +139,27 @@ describe('渲染器注册表', () => {
     const renderer = () => undefined;
     registerToolbarRenderer('unit-toolbar', renderer);
     expect(getToolbarRenderer('unit-toolbar')).toBe(renderer);
+  });
+
+  it('仅 Enable 布尔字段渲染为行内开关，其余布尔列保持原展示', () => {
+    const bool = getCellRenderer('bool')!;
+    const enableField = field({ name: 'Enable', typeName: 'Boolean', view: 'bool' });
+    const otherField = field({ name: 'IsApproved', typeName: 'Boolean', view: 'bool' });
+
+    expect(isSwitchableBoolField(enableField)).toBe(true);
+    expect(isSwitchableBoolField(field({ name: 'enable' }))).toBe(true);
+    expect(isSwitchableBoolField(otherField)).toBe(false);
+    expect(isSwitchableBoolField(field({ name: 'Enable', primaryKey: true }))).toBe(false);
+
+    const changes: boolean[] = [];
+    const switched = bool(enableField, { row: { Id: 1, Enable: 0 }, value: 0, boolSwitch: { disabled: false, onChange: (v) => changes.push(v) } }) as any;
+    expect(switched.type).toBe(TSwitch);
+    expect(switched.props.value).toBe(false);
+    switched.props.onChange(true);
+    expect(changes).toEqual([true]);
+
+    const plain = bool(otherField, { row: { IsApproved: 1 }, value: 1 }) as any;
+    expect(plain.type).toBe('span');
+    expect(plain.children).toBe('✓');
   });
 });
