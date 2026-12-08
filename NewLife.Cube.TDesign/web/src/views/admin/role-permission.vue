@@ -23,10 +23,22 @@
         <t-button size="small" variant="outline" @click="loadTree">{{ $t('重试') }}</t-button>
       </template>
     </t-alert>
-    <t-alert v-if="restrictedTip" theme="warning" :message="restrictedTip" class="page-alert" />
+    <t-alert v-if="restrictedTip" theme="warning" :message="restrictedTip" class="page-alert" data-testid="permission-restricted" />
     <t-alert v-if="savedTip" theme="success" :message="savedTip" class="page-alert" />
 
     <t-card :bordered="true">
+      <!-- 整菜单快捷操作（SPA-49r）：全部 / 只读 / 清空，不必逐个勾选 -->
+      <div v-if="rows.length" class="perm-toolbar" data-testid="permission-toolbar">
+        <t-space wrap>
+          <t-button size="small" variant="outline" data-testid="permission-all" @click="bulk('all')">{{ $t('全部权限') }}</t-button>
+          <t-button size="small" variant="outline" data-testid="permission-read" @click="bulk('read')">{{ $t('只读权限') }}</t-button>
+          <t-button size="small" variant="outline" theme="danger" data-testid="permission-none" @click="bulk('none')">
+            {{ $t('清空权限') }}
+          </t-button>
+          <span class="perm-count">{{ $t('已勾选 {0} 项', grantedCount) }}</span>
+          <span v-if="restricted" class="perm-hint">{{ $t('受限模式：只能改动自己拥有的权限位') }}</span>
+        </t-space>
+      </div>
       <t-loading :loading="loading" size="small" style="width: 100%">
         <div v-if="!rows.length && !loading" class="empty-wrap">
           <t-empty :description="$t('请选择角色后加载权限树')" />
@@ -84,18 +96,22 @@
 
 <script setup lang="ts">
 import { translate as $t } from '@/utils/i18n';
-import { onMounted, ref } from 'vue';
+import { computed, onMounted, ref } from 'vue';
 import { MessagePlugin } from 'tdesign-vue-next';
 import { api } from '@/api';
 import {
+  applyPermissionBulk,
   buildPermissionState,
   buildPermissionString,
   collectFlagDefs,
+  countGranted,
   flattenPermissionTree,
   isPermissionIndeterminate,
+  normalizePermissionTree,
   toggleFlagColumn,
   togglePermission,
   type FlatPermissionNode,
+  type PermissionBulkAction,
   type PermissionFlag,
   type PermissionNode,
   type PermissionState,
@@ -118,6 +134,10 @@ const saving = ref(false);
 const error = ref('');
 const savedTip = ref('');
 const restrictedTip = ref('');
+/** 受限模式（租户管理员）：后端只返回自己拥有的权限位，前端只提示并限制批量操作 */
+const restricted = ref(false);
+/** 已勾选的权限位数量 */
+const grantedCount = computed(() => countGranted(state.value));
 
 async function loadRoles() {
   loadingRoles.value = true;
@@ -144,16 +164,19 @@ async function loadTree() {
       method: 'GET',
       params: { roleId: roleId.value },
     });
-    const body = (response as unknown as { data?: { code?: number; message?: string; data?: { tree?: PermissionNode[] } } }).data;
+    const body = (response as unknown as { data?: { code?: number; message?: string; data?: unknown } }).data;
     if (body?.code && body.code !== 0) {
       error.value = body.message || '权限树加载失败';
       return;
     }
-    const list = body?.data?.tree ?? [];
-    tree.value = Array.isArray(list) ? list : [];
+    const payload = normalizePermissionTree(body?.data);
+    tree.value = payload.tree;
+    restricted.value = payload.restricted;
     rows.value = flattenPermissionTree(tree.value);
     flagDefs.value = collectFlagDefs(tree.value);
     state.value = buildPermissionState(tree.value);
+    // 受限模式（租户管理员）只能改动自己拥有的权限位，界面明确说明
+    restrictedTip.value = payload.restricted ? $t('受限模式：只能改动自己拥有的权限位，其余权限保持不变') : '';
     if (!tree.value.length) error.value = '该角色没有可配置的菜单，或后端未返回权限树';
   } catch (ex: unknown) {
     const status = (ex as { response?: { status?: number } })?.response?.status;
@@ -205,6 +228,16 @@ function toggleColumn(value: number, checked: boolean) {
 
 function setFlag(id: number, value: number, checked: boolean) {
   state.value = togglePermission(state.value, tree.value, id, value, checked);
+}
+
+/**
+ * 整菜单快捷操作：全部权限 / 只读权限 / 清空权限。
+ *
+ * @param action 批量操作类型
+ */
+function bulk(action: PermissionBulkAction) {
+  if (loading.value || !rows.value.length) return;
+  state.value = applyPermissionBulk(state.value, tree.value, action, restricted.value);
 }
 
 async function save() {
@@ -274,9 +307,22 @@ onMounted(async () => {
 .empty-wrap {
   padding: 32px 0;
 }
+.perm-count {
+  color: var(--td-text-color-secondary);
+  font-size: 12px;
+}
+.perm-hint {
+  color: var(--td-warning-color);
+  font-size: 12px;
+}
 .perm-scroll {
   max-height: 70vh;
   overflow: auto;
+}
+.perm-toolbar {
+  margin-bottom: 12px;
+  padding-bottom: 8px;
+  border-bottom: 1px solid var(--td-component-stroke);
 }
 .perm-table {
   width: 100%;

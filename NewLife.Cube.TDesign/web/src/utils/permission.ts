@@ -22,6 +22,26 @@ export interface PermissionNode {
   children?: PermissionNode[];
 }
 
+/** `/Admin/Role/PermissionTree` 响应体 */
+export interface PermissionTreePayload {
+  /** 菜单权限树 */
+  tree: PermissionNode[];
+  /** 是否受限模式（租户管理员）：只能改动自己拥有的权限位 */
+  restricted: boolean;
+}
+
+/**
+ * 归一权限树响应：`tree` 兜底空数组，`restricted` 只认布尔真值。
+ *
+ * @param payload 后端 data（`{ tree, restricted }`）
+ * @returns 归一后的响应体
+ */
+export function normalizePermissionTree(payload: unknown): PermissionTreePayload {
+  const source = (payload ?? {}) as Record<string, unknown>;
+  const tree = Array.isArray(source.tree) ? (source.tree as PermissionNode[]) : [];
+  return { tree, restricted: source.restricted === true };
+}
+
 /** 扁平化后的节点（带层级与父编号） */
 export interface FlatPermissionNode extends PermissionNode {
   depth: number;
@@ -155,4 +175,64 @@ export function toggleFlagColumn(state: PermissionState, tree: PermissionNode[],
     if ((node.flags ?? []).some((item) => item.value === flag)) next[node.id][flag] = value;
   }
   return next;
+}
+
+/** 批量操作类型：全部权限 / 只读权限 / 清空权限 */
+export type PermissionBulkAction = 'all' | 'read' | 'none';
+
+/** 只读权限位：视图/查看（内建位 0x01） */
+export const READ_PERMISSION_FLAGS: readonly number[] = [0x01];
+
+/** 是否只读权限位 */
+export function isReadPermissionFlag(flag: number): boolean {
+  return READ_PERMISSION_FLAGS.includes(flag);
+}
+
+/**
+ * 一次性切换整个菜单树的权限位（SPA-49r 的「全部 / 只读 / 清空」）。
+ *
+ * 受限模式（租户管理员，`restricted=true`）下只能改动自己拥有的权限位：
+ * 后端已将权限树裁剪为「自己拥有的权限位」，未拥有的位根本不在返回树里、界面不可见，
+ * 因此批量操作对返回树内出现的位一律生效即可，不会触碰自己未拥有的权限。
+ *
+ * @param state 勾选状态
+ * @param tree 权限树
+ * @param action 批量操作
+ * @param restricted 是否受限模式（界面只用于提示，运算规则与后端裁剪一致）
+ * @returns 新的勾选状态
+ */
+export function applyPermissionBulk(
+  state: PermissionState,
+  tree: PermissionNode[],
+  action: PermissionBulkAction,
+  restricted = false,
+): PermissionState {
+  const next: PermissionState = {};
+  for (const node of flattenPermissionTree(tree)) {
+    const flags = node.flags ?? [];
+    next[node.id] = { ...(state[node.id] ?? {}) };
+    for (const flag of flags) {
+      const readOnly = isReadPermissionFlag(flag.value);
+      // 受限模式下「只读」与「清空」只能落到自己拥有的只读位上，非只读位保持不变
+      if (restricted && !readOnly) continue;
+      if (action === 'all') next[node.id][flag.value] = true;
+      else if (action === 'read') next[node.id][flag.value] = readOnly;
+      else next[node.id][flag.value] = false;
+    }
+  }
+  return next;
+}
+
+/**
+ * 勾选状态的数量统计（用于弹窗提示与测试断言）。
+ *
+ * @param state 勾选状态
+ * @returns 已勾选的 (菜单, 权限位) 对数量
+ */
+export function countGranted(state: PermissionState): number {
+  let total = 0;
+  for (const flags of Object.values(state)) {
+    for (const on of Object.values(flags)) if (on) total++;
+  }
+  return total;
 }
