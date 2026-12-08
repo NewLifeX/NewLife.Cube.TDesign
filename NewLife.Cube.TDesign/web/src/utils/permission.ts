@@ -31,15 +31,20 @@ export interface PermissionTreePayload {
 }
 
 /**
- * 归一权限树响应：`tree` 兜底空数组，`restricted` 只认布尔真值。
+ * 归一权限树响应：`tree` 兜底空数组；`restricted` 兼容布尔、`'true'`、`1` 等真值。
  *
- * @param payload 后端 data（`{ tree, restricted }`）
+ * @param payload 后端 data（`{ role, restricted, tree }`）
  * @returns 归一后的响应体
  */
 export function normalizePermissionTree(payload: unknown): PermissionTreePayload {
   const source = (payload ?? {}) as Record<string, unknown>;
   const tree = Array.isArray(source.tree) ? (source.tree as PermissionNode[]) : [];
-  return { tree, restricted: source.restricted === true };
+  const raw = source.restricted ?? source.Restricted;
+  const restricted =
+    raw === true ||
+    raw === 1 ||
+    (typeof raw === 'string' && ['true', '1', 'yes'].includes(raw.trim().toLowerCase()));
+  return { tree, restricted };
 }
 
 /** 扁平化后的节点（带层级与父编号） */
@@ -177,50 +182,91 @@ export function toggleFlagColumn(state: PermissionState, tree: PermissionNode[],
   return next;
 }
 
-/** 批量操作类型：全部权限 / 只读权限 / 清空权限 */
+/**
+ * 批量操作类型：全部权限 / 只读权限 / 清空权限
+ *
+ * 由权限位掩码推导，与后端 PermissionFlags 一致：0x01 视图/查看、0x02 新增、0x04 编辑、0x08 删除等。
+ */
 export type PermissionBulkAction = 'all' | 'read' | 'none';
 
 /** 只读权限位：视图/查看（内建位 0x01） */
 export const READ_PERMISSION_FLAGS: readonly number[] = [0x01];
 
-/** 是否只读权限位 */
+/** 非只读权限位：新增/编辑/删除等写操作（内建位 0x02 / 0x04 / 0x08） */
+export const WRITE_PERMISSION_FLAGS: readonly number[] = [0x02, 0x04, 0x08];
+
+/** 权限位掩码是否落在只读位 */
 export function isReadPermissionFlag(flag: number): boolean {
   return READ_PERMISSION_FLAGS.includes(flag);
 }
 
+/** 把勾选状态压缩为「菜单编号 → 权限位掩码」 */
+export function stateToMasks(state: PermissionState): Record<number, number> {
+  const masks: Record<number, number> = {};
+  for (const [id, flags] of Object.entries(state)) {
+    let mask = 0;
+    for (const [flag, on] of Object.entries(flags)) if (on) mask |= Number(flag);
+    if (mask > 0) masks[Number(id)] = mask;
+  }
+  return masks;
+}
+
 /**
- * 一次性切换整个菜单树的权限位（SPA-49r 的「全部 / 只读 / 清空」）。
+ * 受限模式下的批量操作语义：按「当前 mask 与 owned 求交」合并。
  *
- * 受限模式（租户管理员，`restricted=true`）下只能改动自己拥有的权限位：
- * 后端已将权限树裁剪为「自己拥有的权限位」，未拥有的位根本不在返回树里、界面不可见，
- * 因此批量操作对返回树内出现的位一律生效即可，不会触碰自己未拥有的权限。
+ * 受限（租户管理员）时只能授予自己拥有的权限位，也不能收回自己未拥有但系统管理员授予的位：
+ * - 全部权限：owned 位置 1，own 之外的位保持当前值；
+ * - 只读权限：owned 中的只读位置 1、owned 中的写位置 0，未拥有的位保持当前值；
+ * - 清空权限：owned 位全部置 0，未拥有的位保持当前值。
+ * 非受限模式不受 owned 约束（owned 可传 undefined）。
  *
- * @param state 勾选状态
+ * @param current 当前勾选状态（来自角色 granted 掩码）
  * @param tree 权限树
  * @param action 批量操作
- * @param restricted 是否受限模式（界面只用于提示，运算规则与后端裁剪一致）
+ * @param owned 当前用户拥有的权限位掩码（受限模式必传；缺省视为无限制）
  * @returns 新的勾选状态
  */
 export function applyPermissionBulk(
-  state: PermissionState,
+  current: PermissionState,
   tree: PermissionNode[],
   action: PermissionBulkAction,
-  restricted = false,
+  owned?: Record<number, number> | null,
 ): PermissionState {
+  const restricted = !!owned;
   const next: PermissionState = {};
   for (const node of flattenPermissionTree(tree)) {
     const flags = node.flags ?? [];
-    next[node.id] = { ...(state[node.id] ?? {}) };
+    const ownMask = owned?.[node.id] ?? 0;
+    next[node.id] = { ...(current[node.id] ?? {}) };
     for (const flag of flags) {
-      const readOnly = isReadPermissionFlag(flag.value);
-      // 受限模式下「只读」与「清空」只能落到自己拥有的只读位上，非只读位保持不变
-      if (restricted && !readOnly) continue;
+      const canChange = !restricted || (ownMask & flag.value) !== 0;
+      // 未拥有的位在受限模式下一律保持当前值（不授予、也不收回）
+      if (!canChange) continue;
       if (action === 'all') next[node.id][flag.value] = true;
-      else if (action === 'read') next[node.id][flag.value] = readOnly;
+      else if (action === 'read') next[node.id][flag.value] = isReadPermissionFlag(flag.value);
       else next[node.id][flag.value] = false;
     }
   }
   return next;
+}
+
+/**
+ * 受限模式下的 owned 掩码：后端在受限模式已把每菜单的 flags 裁剪为「当前用户拥有的权限位」，
+ * 因此把返回树里出现的位按菜单聚合成掩码即可；非受限模式返回 null（不约束批量操作）。
+ *
+ * @param tree 权限树
+ * @returns 菜单编号 → owned 掩码；任意菜单都无可用位时返回 null
+ */
+export function collectOwnedMasks(tree: PermissionNode[]): Record<number, number> | null {
+  const masks: Record<number, number> = {};
+  let any = false;
+  for (const node of flattenPermissionTree(tree)) {
+    let mask = 0;
+    for (const flag of node.flags ?? []) mask |= flag.value;
+    masks[node.id] = mask;
+    if (mask > 0) any = true;
+  }
+  return any ? masks : null;
 }
 
 /**

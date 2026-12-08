@@ -104,6 +104,7 @@ import {
   buildPermissionState,
   buildPermissionString,
   collectFlagDefs,
+  collectOwnedMasks,
   countGranted,
   flattenPermissionTree,
   isPermissionIndeterminate,
@@ -134,8 +135,10 @@ const saving = ref(false);
 const error = ref('');
 const savedTip = ref('');
 const restrictedTip = ref('');
-/** 受限模式（租户管理员）：后端只返回自己拥有的权限位，前端只提示并限制批量操作 */
+/** 受限模式（租户管理员）：后端只返回自己拥有的权限位，前端按 owned 掩码限制批量操作 */
 const restricted = ref(false);
+/** 当前用户拥有的权限位掩码（受限模式用于批量操作求交；非受限模式为空） */
+const owned = ref<Record<number, number> | null>(null);
 /** 已勾选的权限位数量 */
 const grantedCount = computed(() => countGranted(state.value));
 
@@ -172,6 +175,7 @@ async function loadTree() {
     const payload = normalizePermissionTree(body?.data);
     tree.value = payload.tree;
     restricted.value = payload.restricted;
+    owned.value = collectOwnedMasks(tree.value);
     rows.value = flattenPermissionTree(tree.value);
     flagDefs.value = collectFlagDefs(tree.value);
     state.value = buildPermissionState(tree.value);
@@ -237,7 +241,8 @@ function setFlag(id: number, value: number, checked: boolean) {
  */
 function bulk(action: PermissionBulkAction) {
   if (loading.value || !rows.value.length) return;
-  state.value = applyPermissionBulk(state.value, tree.value, action, restricted.value);
+  // 批量操作是否需要 owned 约束：受限模式下按「当前 mask ∩ owned」合并
+  state.value = applyPermissionBulk(state.value, tree.value, action, restricted.value ? owned.value : undefined);
 }
 
 async function save() {
