@@ -1236,4 +1236,8 @@ export const DICT: Record<string, string> = {
   "已勾选 {0} 项": "{0} permission(s) selected",
   "受限模式：只能改动自己拥有的权限位": "Restricted: you can only change permission bits you own",
   "受限模式：只能改动自己拥有的权限位，其余权限保持不变": "Restricted: you can only change permission bits you own; others stay unchanged",
+  "地图加载失败，暂时无法渲染地图图表": "Failed to load the map; map charts cannot be rendered right now",
+  "成员列表加载失败：{0}": "Failed to load members: {0}",
+  "角色列表加载失败：{0}": "Failed to load roles: {0}",
+  "新增关系（预填租户）": "New relation (tenant prefilled)",
 };

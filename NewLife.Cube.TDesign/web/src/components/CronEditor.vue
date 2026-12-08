@@ -62,6 +62,7 @@ import {
   CRON_RANGES,
   CRON_SEGMENTS,
 } from '@/utils/cron';
+import { translate } from '@/utils/i18n';
 
 const props = withDefaults(
   defineProps<{
@@ -72,7 +73,10 @@ const props = withDefaults(
   { modelValue: '', disabled: false, placeholder: '' },
 );
 
-const emit = defineEmits<{ 'update:modelValue': [value: string] }>();
+const emit = defineEmits<{
+  'update:modelValue': [value: string];
+  invalid: [value: boolean];
+}>();
 
 /** 常用模板（组件内引用词条，便于一键套用） */
 const presets = CRON_PRESETS;
@@ -100,17 +104,17 @@ watch(
 );
 
 /** 六段拆分；缺失段补 `*`，仅用于展示 */
-const values = computed(() => cronSegments(text.value));
+const values = computed(() => cronSegments(normalized.value));
 
-/** 归一后的表达式：外部值可能仍带 MON 等缩写 */
+/** 归一后的表达式：外部值可能仍带 MON 等缩写，回显时也归一 */
 const normalized = computed(() => normalizeCronWeekdays(text.value));
 
-/** 段数或取值不合法时给出提示 */
+/** 段数或取值不合法时给出提示（文案走词表） */
 const hint = computed(() => {
   if (!text.value.trim()) return '';
   const result = validateCron(normalized.value);
-  if (result === 'incomplete') return '表达式需要 6 段：秒 分 时 日 月 周';
-  if (result === 'invalid') return '存在超出取值范围的段，请检查后重试';
+  if (result === 'incomplete') return translate('表达式需要 6 段：秒 分 时 日 月 周');
+  if (result === 'invalid') return translate('存在超出取值范围的段，请检查后重试');
   return '';
 });
 
@@ -118,7 +122,7 @@ const hint = computed(() => {
 const summary = computed(() => (isCompleteCron(normalized.value) && !hint.value ? describeCron(normalized.value) : ''));
 
 /**
- * 提交表达式：星期缩写归一为数字后向外抛出。
+ * 提交表达式：星期缩写归一为数字后向外抛出；校验不通过时不抛出并给出提示。
  *
  * @param value 新表达式
  */
@@ -126,6 +130,12 @@ function commit(value: string) {
   if (props.disabled) return;
   const next = normalizeCronWeekdays(value.trim());
   text.value = next;
+  // 非法表达式不向上提交，避免脏值落库；界面保留输入与提示供修正
+  if (next && validateCron(next) !== null) {
+    emit('invalid', true);
+    return;
+  }
+  emit('invalid', false);
   emit('update:modelValue', next);
 }
 

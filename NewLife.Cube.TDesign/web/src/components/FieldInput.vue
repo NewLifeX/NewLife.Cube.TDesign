@@ -10,7 +10,9 @@
     :model-value="modelValue == null ? '' : String(modelValue)"
     :disabled="disabled"
     @update:model-value="(v: string) => emit('update:modelValue', v)"
+    @invalid="onCronInvalid"
   />
+  <div v-if="isCronField && cronError" class="field-error" data-testid="cron-field-error">{{ cronError }}</div>
 
   <!-- 地区级联（ItemType=area/area1~4）：按层级渲染多级下拉，提交最后一级编号 -->
   <div v-else-if="wt === 'area'" class="field-area">
@@ -266,6 +268,8 @@ import type { AreaOption, DataField, TimeSpanParts, TimeSpanUnit } from '@newlif
 } from '@newlifex/cube';
 import { api } from '@/api';
 import CronEditor from '@/components/CronEditor.vue';
+import { validateCron } from '@/utils/cron';
+import { translate } from '@/utils/i18n';
 import { renderAiMarkdown } from '@/utils/aiMarkdown';
 import { resolveIconComponent } from '@/utils/icons';
 import { iconOptions } from '@/utils/icons';
@@ -291,6 +295,28 @@ const label = computed(() => props.field.displayName || props.field.name);
 
 /** 是否 Cron 字段（后端 `itemType=cron`）：走专用编辑器而非纯文本框 */
 const isCronField = computed(() => String(props.field?.itemType ?? '').trim().toLowerCase() === 'cron');
+/** Cron 表达式当前是否非法（编辑器校验反馈，供外层提示） */
+const cronInvalid = ref(false);
+
+/**
+ * Cron 编辑器校验反馈：非法时标记，并同步给父级字段状态。
+ *
+ * @param value 是否非法
+ */
+function onCronInvalid(value: boolean) {
+  cronInvalid.value = value;
+}
+
+/** Cron 字段的即时校验文案（非法表达式在字段下方提示，提交时由表单校验阻断） */
+const cronError = computed(() => {
+  if (!isCronField.value || props.disabled) return '';
+  const text = String(props.modelValue ?? '').trim();
+  if (!text) return '';
+  const result = validateCron(text);
+  if (result === 'incomplete') return translate('表达式需要 6 段：秒 分 时 日 月 周');
+  if (result === 'invalid') return translate('存在超出取值范围的段，请检查后重试');
+  return '';
+});
 const editorMode = ref<'edit' | 'preview'>('edit');
 const jsonError = ref('');
 

@@ -106,4 +106,20 @@ describe('校验', () => {
       'A不能为空；B不能为空',
     );
   });
+
+  it('Cron 字段提交前归一星期缩写，段数不足或越界阻断', () => {
+    const cron = field({ name: 'Cron', displayName: 'Cron', itemType: 'cron' });
+    // 归一：MON → 1
+    expect(normalizeFieldValue(cron, '0 0 9 ? * MON')).toBe('0 0 9 ? * 1');
+    // 段数不足
+    expect(validateFields([cron], { cron: '0 0 9' })).toEqual([
+      { field: 'Cron', message: 'Cron需要 6 段：秒 分 时 日 月 周' },
+    ]);
+    // 段内取值越界
+    expect(validateFields([cron], { cron: '0 0 25 * * *' })).toEqual([
+      { field: 'Cron', message: 'Cron存在超出取值范围的段' },
+    ]);
+    // 合法表达式（含缩写）通过
+    expect(validateFields([cron], { cron: '0 0 9 ? * MON' })).toEqual([]);
+  });
 });

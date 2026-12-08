@@ -6,6 +6,7 @@
  */
 import type { DataField, FieldError } from '@newlifex/cube';
 import { resolveModelKey, resolveWidget } from '@newlifex/cube';
+import { normalizeCronWeekdays, validateCron } from '@/utils/cron';
 
 /** 数值类型名（小写） */
 const NUMERIC_TYPES = new Set([
@@ -67,6 +68,8 @@ export function normalizeFieldValue(field: DataField, value: unknown): unknown {
   if (Array.isArray(value)) return value.map(String).join(',');
 
   const widget = resolveWidget(field).widget;
+  // Cron 字段（itemType=cron）：提交前把星期英文缩写归一为数字（MON → 1）
+  if (String(field.itemType ?? '').trim().toLowerCase() === 'cron') return normalizeCronWeekdays(String(value));
   if (widget === 'lovMulti' || widget === 'checkbox') return splitMulti(value).join(',');
   if (widget === 'switch') return value === true || value === 'true' || value === 1 || value === '1';
 
@@ -146,6 +149,18 @@ export function validateFields(fields: DataField[], model: Record<string, unknow
     if (isBlank(value)) continue;
 
     const widget = resolveWidget(field).widget;
+    // Cron 字段（itemType=cron）：六段完整且取值合法才允许提交
+    if (String(field.itemType ?? '').trim().toLowerCase() === 'cron') {
+      const cron = validateCron(normalizeCronWeekdays(String(value)));
+      if (cron === 'incomplete') {
+        errors.push({ field: field.name, message: `${label}需要 6 段：秒 分 时 日 月 周` });
+        continue;
+      }
+      if (cron === 'invalid') {
+        errors.push({ field: field.name, message: `${label}存在超出取值范围的段` });
+        continue;
+      }
+    }
     const type = (field.typeName ?? '').toLowerCase();
     if (type === 'string' && field.length && field.length > 0) {
       const length = Array.isArray(value) ? value.join(',').length : String(value).length;
