@@ -381,6 +381,7 @@ const breadcrumb = computed(() => {
     '/home': translate('首页'),
     '/account/profile': translate('个人资料'),
     '/account/security': translate('安全设置'),
+    '/account/tenants': translate('我的租户'),
     '/notify': translate('消息中心'),
     '/admin': translate('系统管理'),
   };
@@ -450,6 +451,7 @@ const userDropdown = computed(() => {
     { content: translate('工作台'), value: 'home' },
     { content: translate('个人资料'), value: 'profile' },
     { content: translate('安全设置'), value: 'security' },
+    ...(userStore.userInfo?.enableTenant ? [{ content: translate('我的租户'), value: 'tenants' }] : []),
     { content: translate('系统管理'), value: 'admin' },
     { content: translate('退出登录'), value: 'logout' },
   ];
@@ -461,6 +463,7 @@ async function onUserMenuClick(data: { value?: string | number }) {
   if (key === 'home') void router.push('/home');
   else if (key === 'profile') void router.push('/account/profile');
   else if (key === 'security') void router.push('/account/security');
+  else if (key === 'tenants') void router.push('/account/tenants');
   else if (key === 'admin') void router.push('/admin');
   else if (key === 'logout') await handleLogout();
 }

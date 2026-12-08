@@ -4,6 +4,8 @@ const baseURL = process.env.E2E_BASE_URL || 'http://localhost:7120';
 
 export default defineConfig({
   testDir: './tests',
+  // 专用 mock 验证有自己的配置与环境变量（不依赖真实后端/登录态），默认配置不收集
+  testIgnore: ['**/tests/mock/**', '**/tests/mock-my-tenants/**'],
   globalSetup: './tests/global-setup.ts',
   fullyParallel: false,
   workers: 1,

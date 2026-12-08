@@ -26,19 +26,22 @@ function notifyError(message: string) {
   MessagePlugin.error(message);
 }
 
+/** 401 全局处理：带 redirect 跳登录（登录页自身不跳）。租户专用请求客户端复用同一行为 */
+export function handleUnauthorized() {
+  if (typeof window === 'undefined') return;
+  const path = window.location.pathname || '';
+  if (isAuthPath(path)) return;
+  const redirect = encodeURIComponent(path + window.location.search + window.location.hash);
+  window.location.assign(`/login?redirect=${redirect}`);
+}
+
 export const api = createCubeApi({
   baseURL: '',
   // 动态页面从路由带入的 tenantId 只附加到该实体页请求，服务端仍负责最终校验
   onRequestHook: (config) => applyPageRequestScope(config),
   // 服务端按 Accept-Language 解析菜单/元数据/消息语言；X-Tenant 传递多租户编码
   additionalRequestHeaders: () => ({ ...languageHeaders(), ...tenantHeaders() }),
-  onUnauthorized: () => {
-    if (typeof window === 'undefined') return;
-    const path = window.location.pathname || '';
-    if (isAuthPath(path)) return;
-    const redirect = encodeURIComponent(path + window.location.search + window.location.hash);
-    window.location.assign(`/login?redirect=${redirect}`);
-  },
+  onUnauthorized: handleUnauthorized,
   onResponseError: (info) => {
     if (info.status === 403) {
       notifyError('没有权限执行该操作');

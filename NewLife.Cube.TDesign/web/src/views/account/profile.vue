@@ -27,6 +27,8 @@
           </t-descriptions>
         </div>
 
+        <TenantSummary />
+
         <div class="avatar-block">
           <t-avatar size="72px" :image="form.avatar || undefined">
             {{ (form.displayName || form.name || 'U').charAt(0) }}
@@ -86,6 +88,7 @@ import { MessagePlugin } from 'tdesign-vue-next';
 import type { UserInfo } from '@newlifex/cube';
 import { api } from '@/api';
 import { useUserStore } from '@/stores/user';
+import TenantSummary from '@/components/TenantSummary.vue';
 
 const router = useRouter();
 const userStore = useUserStore();
