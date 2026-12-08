@@ -2,10 +2,13 @@ import { describe, expect, it } from 'vitest';
 import {
   chartListHasMap,
   chartOptionOf,
+  chartPlaceholder,
+  ensureChinaMap,
   ensureGeoComponent,
   hasChartData,
   normalizeMapData,
   prepareChartOption,
+  resetChinaMapState,
   toProvinceShortName,
 } from '@/utils/chart';
 
@@ -64,5 +67,27 @@ describe('地图 option 归一', () => {
 
     const bar = { series: [{ type: 'bar', data: [1, 2] }] };
     expect(prepareChartOption(bar)).toBe(bar);
+  });
+});
+
+describe('地图注册健壮性', () => {
+  it('缺少 registerMap 时抛错而不是静默吞掉，调用处显示占位', async () => {
+    resetChinaMapState();
+    await expect(ensureChinaMap(undefined)).rejects.toThrow('registerMap is unavailable');
+    const placeholder = chartPlaceholder('地图加载失败');
+    expect((placeholder.graphic as Record<string, any>).style.text).toBe('地图加载失败');
+  });
+
+  it('注入 registerMap 后注册一次，重复调用不再注册', async () => {
+    resetChinaMapState();
+    let calls = 0;
+    const registered = await ensureChinaMap((name) => {
+      calls += 1;
+      expect(name).toBe('china');
+    });
+    expect(registered).toBe(true);
+    expect(await ensureChinaMap(() => void 0)).toBe(false);
+    expect(calls).toBe(1);
+    resetChinaMapState();
   });
 });

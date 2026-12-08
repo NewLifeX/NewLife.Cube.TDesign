@@ -10,8 +10,6 @@
  * 归一后的 option 会被 ECharts 直接消费：保留后端下发的全部既有属性，只在需要时补齐
  * `geo` 组件（散点系列依赖 `coordinateSystem=geo, geoIndex=0` 找到地图）。
  */
-import type { ECharts } from 'echarts';
-
 /** 中国地图注册名。与后端 `series.map`、散点 `geoIndex` 对应 */
 export const CHINA_MAP_NAME = 'china';
 
@@ -182,11 +180,11 @@ export function prepareChartOption(item: unknown): ChartOption {
   return ensureGeoComponent(normalizeMapData(option));
 }
 
-/** 已注册过地图的实例集合，避免重复 registerMap */
-const registered = new WeakSet<ECharts>();
-
 /** 中国 GeoJSON 缓存，同一会话只加载一次 */
 let chinaGeoPromise: Promise<unknown> | null = null;
+
+/** 地图是否已注册到 ECharts 全局（失败后允许重试） */
+let chinaRegistered = false;
 
 /**
  * 加载本地离线中国地图 GeoJSON。
@@ -201,20 +199,47 @@ export function loadChinaGeoJson(): Promise<unknown> {
 }
 
 /**
- * 确保实例注册了离线中国地图。GeoJSON 随包发布，不依赖任何在线地图服务。
+ * 注册离线中国地图。GeoJSON 随包发布，不依赖任何在线地图服务。
  *
- * @param instance ECharts 实例
- * @param register 注册函数（默认 echarts.registerMap）
+ * 注册函数必须由调用方注入（`echarts.registerMap`），缺失时抛错而不是静默吞掉，
+ * 调用处据此显示占位提示，避免图表白屏且没有任何业务提示。
+ *
+ * @param register 地图注册函数（`echarts.registerMap`）
+ * @returns 是否发生了注册（已注册过返回 false）
+ * @throws 缺少注册函数或 GeoJSON 加载失败时抛出
  */
 export async function ensureChinaMap(
-  instance: ECharts | null | undefined,
-  register?: (name: string, geo: never) => void,
-): Promise<void> {
-  if (!instance || registered.has(instance)) return;
+  register: ((name: string, geo: never) => void) | null | undefined,
+): Promise<boolean> {
+  if (chinaRegistered) return false;
+  if (typeof register !== 'function') throw new Error('registerMap is unavailable');
   const geo = await loadChinaGeoJson();
-  const registerMap = register ?? (instance as unknown as { registerMap?: (name: string, geo: never) => void }).registerMap;
-  if (typeof registerMap === 'function') registerMap.call(instance, CHINA_MAP_NAME, geo as never);
-  registered.add(instance);
+  register(CHINA_MAP_NAME, geo as never);
+  chinaRegistered = true;
+  return true;
+}
+
+/** 重置地图注册状态（测试与「重试」按钮使用） */
+export function resetChinaMapState(): void {
+  chinaRegistered = false;
+  chinaGeoPromise = null;
+}
+
+/**
+ * 图表渲染失败占位：地图注册/渲染失败时替代空白画布，给出业务提示。
+ *
+ * @param message 失败原因（调用处传入已翻译文案）
+ * @returns 可直接 setOption 的 ECharts option
+ */
+export function chartPlaceholder(message: string): ChartOption {
+  return {
+    graphic: {
+      type: 'text',
+      left: 'center',
+      top: 'middle',
+      style: { text: message, fill: '#909399', fontSize: 14 },
+    },
+  };
 }
 
 /**
