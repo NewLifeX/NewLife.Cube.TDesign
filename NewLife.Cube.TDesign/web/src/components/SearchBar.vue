@@ -6,16 +6,23 @@
   <t-card v-if="fields.length" class="search-bar" :bordered="false">
     <t-form :data="model" layout="inline" label-width="auto" @submit="emit('search')">
       <t-form-item v-for="field in visibleFields" :key="field.name" :label="$t(field.displayName || field.name)">
-        <!-- 用户等大基数关联：远程模糊选择，提交用户编号 -->
+        <!-- 用户等大基数关联：远程模糊选择，提交用户编号（优先于 mapProvider 分支） -->
         <UserSearchSelect
-          v-if="isUserField(field)"
+          v-if="isUserField(field) || (isRemoteMapSearchField(field) && isUserEntity(mapProviderOf(field)))"
           :model-value="model[field.name] as any"
           :placeholder="$t('请输入用户名')"
           @update:model-value="(v: any) => setValue(field.name, v)"
         />
 
-        <!-- 日期 / 时间区间：起止各一个选择器，避免范围选择器在时间模式下丢起始值 -->
-        <div v-else-if="isRangeField(field) && isDateSearchField(field)" class="range-group search-date">
+        <!-- 外键（mapProvider 且无数据源）：远程模糊搜索，提交关联键，不退化成数字区间 -->
+        <MapSelect
+          v-else-if="isRemoteMapSearchField(field) && mapProviderOf(field)"
+          :model-value="model[field.name] as any"
+          :provider="mapProviderOf(field)!"
+          @update:model-value="(v: any) => setValue(field.name, v)"
+        />
+
+        <!-- 日期 / 时间区间：起止各一个选择器，避免范围选择器在时间模式下丢起始值 -->        <div v-else-if="isRangeField(field) && isDateSearchField(field)" class="range-group search-date">
           <t-date-picker
             :value="textValue(field.name) || undefined"
             :enable-time-picker="isDateTimeSearchField(field)"
@@ -143,7 +150,15 @@ import { SearchIcon } from 'tdesign-icons-vue-next';
 import type { DataField } from '@newlifex/cube';
 import { api } from '@/api';
 import AreaSearchInput from '@/components/AreaSearchInput.vue';
+import MapSelect from '@/components/MapSelect.vue';
 import UserSearchSelect from '@/components/UserSearchSelect.vue';
+import {
+  isBareNumericSearchField,
+  isRemoteMapSearchField,
+  isUserProvider,
+  mapProviderOf,
+  type MapProviderMeta,
+} from '@/utils/fieldMeta';
 import { createLovLoader, optionsFromDataSource, type LovOption } from '@/utils/lov';
 import {
   hasOptions,
@@ -180,7 +195,14 @@ const lovOptions = ref<Record<string, LovOption[]>>({});
 /** 关键字查询项（kind=keyword）：最后一个查询项，紧邻搜索按钮且无标签 */
 const keywordField = computed(() => props.fields.find((field) => isKeywordField(field)));
 const keywordName = computed(() => keywordField.value?.name ?? 'q');
-const conditionFields = computed(() => props.fields.filter((field) => !isKeywordField(field)));
+/**
+ * 实际渲染的条件项：
+ * - 无数据源、无映射的纯数值列按 SPA-20r 约定整项不渲染（避免退化成数字区间）；
+ * - 其余保持原顺序。
+ */
+const conditionFields = computed(() =>
+  props.fields.filter((field) => !isKeywordField(field) && !isBareNumericSearchField(field)),
+);
 
 const visibleFields = computed(() =>
   expanded.value || conditionFields.value.length <= COLLAPSE_COUNT
@@ -254,6 +276,11 @@ function areaLevel(field: DataField): number {
   const itemType = (field.itemType ?? '').toLowerCase();
   const match = /^area([1-4])$/.exec(itemType);
   return match ? Number(match[1]) : 3;
+}
+
+/** 关联实体是否为用户（复用用户专用模糊检索接口） */
+function isUserEntity(provider: MapProviderMeta | null): boolean {
+  return isUserProvider(provider);
 }
 
 function reset() {

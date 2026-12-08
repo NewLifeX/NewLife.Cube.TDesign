@@ -67,7 +67,7 @@
           </template>
         </t-alert>
 
-        <!-- 图表视图 -->
+        <!-- 图表视图：图表按钮仅在 /charts 有数据时出现，避免每个列表多一个空入口 -->
         <t-card v-if="viewMode === 'chart'" class="chart-card">
           <div v-if="chartList.length">
             <div
@@ -75,6 +75,7 @@
               :key="idx"
               :ref="(el: any) => setChartRef(el as HTMLElement, idx)"
               class="chart-item"
+              :data-testid="`chart-item-${idx}`"
             />
           </div>
           <t-empty v-else :description="$t('暂无图表数据')" />
@@ -100,7 +101,7 @@
               <template #icon><refresh-icon /></template>
               {{ $t('刷新') }}
             </t-button>
-            <t-button variant="outline" @click="toggleView">
+            <t-button v-if="chartAvailable" variant="outline" :data-testid="'chart-toggle'" @click="toggleView">
               {{ viewMode === 'table' ? $t('图表') : $t('表格') }}
             </t-button>
             <ColumnSetting v-if="allListFields.length" v-model="columnPrefs" :fields="allListFields" @change="onColumnPrefsChange" />
@@ -161,7 +162,7 @@
         </div>
 
         <!-- 数据表格：窄屏横向滚动，操作列固定 -->
-        <div class="cube-table-scroll">
+        <div class="cube-table-scroll" :class="{ 'cube-audit-table': auditMode }">
           <t-table
             v-show="viewMode === 'table'"
             :data="tableData"
@@ -189,8 +190,8 @@
           </t-table>
         </div>
 
-        <!-- 统计行：按列对齐，主键列显示“总计” -->
-        <div v-if="showFooter && statData" class="stat-row">
+        <!-- 统计行：按列对齐，主键列显示“总计”。审计日志页不显示（按审计场景排版，不做普通 CRUD 汇总） -->
+        <div v-if="showFooter && statData && !auditMode" class="stat-row">
           <div
             v-for="field in displayFields"
             :key="'stat-' + field.name"
@@ -387,6 +388,9 @@ import StatusPage from '@/components/StatusPage.vue';
 import { registerAiFillTarget } from '@/utils/aiFormBridge';
 import { resetAiPageContext, setAiPageContext } from '@/utils/aiContext';
 import { renderAiMarkdown } from '@/utils/aiMarkdown';
+import { auditColumnKind, isAuditLogPage } from '@/utils/audit';
+import { chartListHasMap, ensureChinaMap, hasChartData, prepareChartOption } from '@/utils/chart';
+import { resolveColumnWidthConfig } from '@/utils/columnWidth';
 import {
   cellClassOf,
   cellColorOf,
@@ -416,6 +420,7 @@ import {
   normalizeFieldValue,
   validateFields,
 } from '@/utils/form';
+import { collectQueryDefaults } from '@/utils/formDefaults';
 import { resolveIconComponent } from '@/utils/icons';
 import { findMenuForPageHeader, menuRemarkOf, menuTitleOf } from '@/utils/menu';
 import { findModelKey, readRowId, resolveRowKeyName } from '@/utils/modelField';
@@ -611,6 +616,12 @@ const detailGroups = computed(() => groupByCategory(detailFields.value));
 const chartList = ref<unknown[]>([]);
 const chartInstances = ref<any[]>([]);
 let chartTimer: ReturnType<typeof setTimeout> | null = null;
+/** 是否渲染图表入口：挂载时探测 /charts，无数据不显示按钮（SPA-30r） */
+const chartProbed = ref(false);
+const chartAvailable = computed(() => chartProbed.value && hasChartData(chartList.value));
+
+/** 审计日志页（SPA-66r）：按用途排版，结论列醒目、详情列给足宽度 */
+const auditMode = computed(() => isAuditLogPage(state.entity?.name, typePath.value));
 
 // ── 权限 / 工具栏可见性 ──
 const isReadOnly = computed(() => state.pageSetting?.isReadOnly === true);
@@ -705,21 +716,40 @@ function onColumnPrefsChange(prefs: ColumnPrefs) {
 const rowKeyName = computed(() => resolveRowKeyName(tableData.value));
 
 const columns = computed(() => {
-  const list: any[] = displayFields.value.map((field) => ({
-    colKey: field.name,
-    title: field.header || field.displayName || field.name,
-    width: resolveColumnWidth(field),
-    align: resolveColumnAlign(field),
-    ellipsis: !isHtmlField(field) && !isMarkdownField(field),
-    sortable: true,
-    sorter: true,
-    fixed: field.fixed,
-    cell: (_h: any, { row }: any) => cellRender(field, row),
-  }));
+  const audit = auditMode.value;
+  const list: any[] = displayFields.value.map((field) => {
+    // 声明 minWidth/columnMaxWidth 的列按区间自适应，未声明的列保持原宽度（SPA-21s）
+    const widthConfig = resolveColumnWidthConfig(field, resolveColumnWidth(field));
+    const kind = audit ? auditColumnKind(field) : '';
+    const column: Record<string, unknown> = {
+      colKey: field.name,
+      title: field.header || field.displayName || field.name,
+      width: widthConfig.width,
+      // 区间自适应：声明了区间的列允许按内容撑开并在超上限时省略，悬浮看全文
+      ellipsis: !isHtmlField(field) && !isMarkdownField(field),
+      align: kind === 'conclusion' ? 'center' : resolveColumnAlign(field),
+      sortable: true,
+      sorter: true,
+      fixed: field.fixed,
+      resizable: widthConfig.declared || widthConfig.fixed,
+      cell: (_h: any, { row }: any) => cellRender(field, row),
+      className: [`cube-col-${field.name}`, widthConfig.adaptive ? 'cube-col-adaptive' : '', kind ? `cube-audit-${kind}` : '']
+        .filter(Boolean)
+        .join(' '),
+    };
+    // 审计页：详细信息列（失败原因/操作内容）给足宽度，不参与普通列宽压缩
+    if (kind === 'detail') {
+      column.ellipsisTitle = true;
+      column.align = 'left';
+    }
+    return column;
+  });
   // 多选列必须显式声明，否则 t-table 只有行选择样式而没有勾选框，批量操作无法触达
   if (selectable.value) {
     list.unshift({ colKey: 'row-select', type: 'multiple', width: 50, align: 'center', fixed: 'left' });
   }
+  // 审计页：结论列紧跟主键，先看到成败再读细节（SPA-66r）
+  if (audit) list.sort(auditColumnOrder(displayFields.value));
   list.push({
     colKey: 'operations',
     title: $t('操作'),
@@ -731,8 +761,33 @@ const columns = computed(() => {
   return list;
 });
 
-/** 操作列：详情 / 编辑 / 删除（软删除行显示恢复） */
-function operationCell(row: Record<string, unknown>) {
+/**
+ * 审计页列序：主键 → 结论列 → 其余 → 详情列 → 时间列，让「成败」先于细节出现。
+ *
+ * @param fields 展示字段
+ * @returns 比较函数
+ */
+function auditColumnOrder(fields: DataField[]) {
+  const weight = (field: DataField | undefined): number => {
+    if (!field) return 2;
+    const kind = auditColumnKind(field);
+    if (kind === 'conclusion') return 1;
+    if (kind === 'detail') return 3;
+    if (isPkField(field)) return 0;
+    return 2;
+  };
+  const rank = new Map(fields.map((field, index) => [field.name, index]));
+  return (a: any, b: any) => {
+    const fa = fields.find((field) => field.name === a.colKey);
+    const fb = fields.find((field) => field.name === b.colKey);
+    const wa = weight(fa);
+    const wb = weight(fb);
+    if (wa !== wb) return wa - wb;
+    return (rank.get(a.colKey) ?? 0) - (rank.get(b.colKey) ?? 0);
+  };
+}
+
+/** 操作列：详情 / 编辑 / 删除（软删除行显示恢复） */function operationCell(row: Record<string, unknown>) {
   const buttons: any[] = [h('a', { class: 'op-link', onClick: () => void openDetail(row) }, $t('详情'))];
   if (showEdit.value) {
     buttons.push(h('a', { class: 'op-link', onClick: () => void openEdit(row) }, $t('编辑')));
@@ -998,10 +1053,18 @@ async function loadChartData(requestId = metaRequestId) {
   const scope = capturePageRequestScope();
   try {
     const list = await logic.loadChart(typePath.value);
-    if (requestId === metaRequestId && isRouteScopeCurrent(scope)) chartList.value = normalizeChartList(list);
+    if (requestId === metaRequestId && isRouteScopeCurrent(scope)) {
+      chartList.value = normalizeChartList(list);
+      chartProbed.value = true;
+    }
   } catch {
-    if (requestId === metaRequestId && isRouteScopeCurrent(scope)) chartList.value = [];
+    if (requestId === metaRequestId && isRouteScopeCurrent(scope)) {
+      chartList.value = [];
+      chartProbed.value = true;
+    }
   }
+  // 探测后不存在图表数据时，确保视图退回表格，避免停留在空图表视图
+  if (chartProbed.value && !hasChartData(chartList.value) && viewMode.value === 'chart') viewMode.value = 'table';
 }
 
 // ── 配置页 ──
@@ -1112,9 +1175,16 @@ function setChartRef(el: HTMLElement | null, idx: number) {
   if (chartTimer) clearTimeout(chartTimer);
   chartTimer = setTimeout(() => {
     if (chartInstances.value[idx]) chartInstances.value[idx].dispose();
-    const instance = markRaw(echarts.init(el));
-    const option = chartList.value[idx] as { option?: unknown } | undefined;
-    instance.setOption((option?.option ?? option ?? {}) as any);
+    const instance = markRaw(echarts.init(el)) as any;
+    const option = prepareChartOption(chartList.value[idx]);
+    // 地图系列：注册仓库内自带的离线 GeoJSON，再渲染（不依赖任何在线地图服务）
+    if (chartListHasMap([chartList.value[idx]])) {
+      void ensureChinaMap(instance, (name, geo) => echarts.registerMap(name, geo as any)).then(() => {
+        if (!instance.isDisposed?.()) instance.setOption(option as any);
+      });
+    } else {
+      instance.setOption(option as any);
+    }
     chartInstances.value[idx] = instance;
     chartTimer = null;
   }, 0);
@@ -1325,6 +1395,12 @@ function formatDateTimeValue(value: unknown, withTime: boolean): string {
 function openAdd() {
   isEdit.value = false;
   clearForm();
+  // 新增表单查询参数预填（SPA-63r）：从租户列表「成员管理」等入口带 tenantId 进入时自动回填
+  const defaults = collectQueryDefaults(formFields.value, route.query as Record<string, unknown>, false);
+  for (const [name, value] of Object.entries(defaults)) {
+    const field = formFields.value.find((item) => item.name === name);
+    formData[field ? formKeyOf(field, formData) : name] = field ? toFormValue(field, value) : value;
+  }
   formVisible.value = true;
   setAiPageContext({ page: 'form', mode: 'add', id: 0, query: currentQuery() });
 }
@@ -2477,6 +2553,26 @@ onBeforeUnmount(() => {
   .dynamic-page :deep(.t-pagination__jump) {
     display: none;
   }
+}
+
+/* 声明 minWidth / columnMaxWidth 的列：按内容自适应，超出上限省略并悬浮看全文（SPA-21s） */
+.cube-table-scroll :deep(.cube-col-adaptive) {
+  white-space: normal;
+  word-break: break-word;
+}
+
+/* 审计日志页（SPA-66r）：结论列居中、醒目；详情列放宽并允许换行阅读 */
+.cube-audit-table :deep(.cube-audit-conclusion) {
+  font-weight: 600;
+}
+.cube-audit-table :deep(.cube-audit-conclusion .t-tag) {
+  min-width: 56px;
+  justify-content: center;
+}
+.cube-audit-table :deep(.cube-audit-detail) {
+  white-space: normal;
+  word-break: break-word;
+  line-height: 1.6;
 }
 </style>
 
