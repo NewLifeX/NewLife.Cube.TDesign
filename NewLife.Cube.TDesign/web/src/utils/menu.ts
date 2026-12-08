@@ -52,7 +52,8 @@ export function filterQuickMenus(menus: MenuItem[]): MenuItem[] {
 /**
  * 按关键字过滤菜单树，保留命中节点的祖先链。
  *
- * 关键字同时匹配名称、显示名与后端下发的拼音/首字母；`~` 根菜单不参与快捷搜索。
+ * 关键字同时匹配名称、显示名与后端下发的拼音/首字母；`~` 根菜单不参与快捷搜索；
+ * 显式 `searchable=false` 的节点自身不参与命中（有可命中的子节点时仍作为祖先保留）。
  *
  * @param menus 菜单树
  * @param keyword 关键字（空则原样返回）
@@ -71,14 +72,100 @@ export function filterMenus(menus: MenuItem[], keyword: string): MenuItem[] {
         continue;
       }
       const haystack = `${item.name ?? ''} ${item.displayName ?? ''} ${item.pinYin ?? ''} ${item.initials ?? ''}`.toLowerCase();
-      const hit = haystack.includes(text);
+      const hit = isMenuSearchable(item) && haystack.includes(text);
       if (hit || children.length) {
-        result.push({ ...item, children: (children.length ? children : hit ? item.children : []) as MenuItem[] });
+        const kept = children.length ? children : hit ? (item.children ? omitUnsearchable(item.children as MenuItem[]) : item.children) : [];
+        result.push({ ...item, children: kept as MenuItem[] });
       }
     }
     return result;
   };
   return walk(menus ?? []);
+}
+
+/**
+ * 菜单项是否参与菜单搜索。
+ *
+ * 后端 `/Cube/MenuTree` 下发 `searchable`，共享包 0.2.0 的 MenuItem 尚未声明该字段。
+ * 只有显式 `searchable=false` 才排除；未标记（含隐藏菜单）保持既有行为。
+ * 该标记只影响搜索，不影响页头菜单匹配、路由、面包屑与菜单权限。
+ *
+ * @param item 菜单项
+ * @returns 是否参与搜索
+ */
+export function isMenuSearchable(item: MenuItem | null | undefined): boolean {
+  return !!item && (item as { searchable?: boolean }).searchable !== false;
+}
+
+/** 递归剔除显式 searchable=false 的节点（连同其子树）。用于命中上级目录后带出整棵子树的场景：禁搜目录不能被带回 */
+function omitUnsearchable(items: MenuItem[]): MenuItem[] {
+  const result: MenuItem[] = [];
+  for (const item of items) {
+    if (!isMenuSearchable(item)) continue;
+    const children = item.children?.length ? omitUnsearchable(item.children as MenuItem[]) : [];
+    result.push(children.length === (item.children?.length ?? 0) ? item : { ...item, children });
+  }
+  return result;
+}
+
+/** 菜单搜索对话框的候选项 */
+export interface MenuSearchEntry {
+  url: string;
+  /** 展示用完整路径（含全部祖先） */
+  path: string;
+  /** 参与匹配的路径：只含可搜节点（不拼入 searchable=false 的祖先名），避免输入禁搜目录名命中其子项 */
+  searchPath: string;
+  pinYin: string;
+  initials: string;
+  icon?: string;
+  name?: string;
+}
+
+/**
+ * 构建菜单搜索候选：带地址的可见菜单，剔除 `~` 占位根与显式 searchable=false 的菜单。
+ *
+ * 隐藏（`visible=false`）菜单沿用原行为不进入候选；展示路径取自完整菜单链，
+ * 匹配路径只含可搜节点，禁搜祖先的名称不参与匹配。
+ *
+ * @param menus 菜单树
+ * @returns 搜索候选
+ */
+export function buildMenuSearchEntries(menus: MenuItem[]): MenuSearchEntry[] {
+  const result: MenuSearchEntry[] = [];
+  for (const item of flattenMenus(filterQuickMenus(menus ?? []))) {
+    const url = item.url || '';
+    if (!url || item.visible === false || !isMenuSearchable(item)) continue;
+    const chain = findMenuChain(menus, url);
+    const nameOf = (node: MenuItem) => node.displayName || node.name;
+    const path = chain.length ? chain.map(nameOf).join(' / ') : nameOf(item);
+    const searchPath = chain.length ? chain.filter(isMenuSearchable).map(nameOf).join(' / ') : nameOf(item);
+    result.push({
+      url: url.startsWith('/') ? url : `/${url}`,
+      path,
+      searchPath: searchPath || nameOf(item),
+      pinYin: item.pinYin ?? '',
+      initials: item.initials ?? '',
+      icon: item.icon,
+      name: item.name,
+    });
+  }
+  return result;
+}
+
+/**
+ * 在搜索候选中按关键字匹配（可搜节点的）路径、拼音与首字母（大小写不敏感），最多返回 limit 项。
+ *
+ * @param entries 搜索候选
+ * @param keyword 关键字；为空返回前 limit 项
+ * @param limit 最大条数
+ * @returns 命中结果
+ */
+export function searchMenuEntries(entries: MenuSearchEntry[], keyword: string, limit = 30): MenuSearchEntry[] {
+  const text = (keyword ?? '').trim().toLowerCase();
+  const list = !text
+    ? entries
+    : entries.filter((item) => `${item.searchPath} ${item.pinYin} ${item.initials}`.toLowerCase().includes(text));
+  return list.slice(0, limit);
 }
 
 /** 归一化菜单/路由 URL：小写、去尾斜杠、补前导斜杠（后端菜单可能存 `Admin/User`） */
@@ -91,12 +178,14 @@ function normalizeUrl(value?: string | null): string {
 /**
  * 菜单树节点。
  *
- * 后端 `/Cube/MenuTree` 会额外下发菜单描述 `remark`，共享包 0.2.0 的 MenuItem 尚未声明该字段，
- * 这里用交叉类型补齐，避免为了一个展示字段升级依赖。
+ * 后端 `/Cube/MenuTree` 会额外下发菜单描述 `remark` 与搜索开关 `searchable`，
+ * 共享包 0.2.0 的 MenuItem 尚未声明这两个字段，这里用交叉类型补齐，避免为了展示字段升级依赖。
  */
 export type MenuNode = MenuItem & {
   /** 菜单描述（列表页头右侧） */
   remark?: string;
+  /** 是否参与菜单搜索；仅显式 false 排除，缺省参与 */
+  searchable?: boolean;
 };
 
 /**

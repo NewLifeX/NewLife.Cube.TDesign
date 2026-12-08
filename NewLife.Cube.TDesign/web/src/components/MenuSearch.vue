@@ -45,17 +45,8 @@ import { useRouter } from 'vue-router';
 import { SearchIcon } from 'tdesign-icons-vue-next';
 import type { MenuItem } from '@newlifex/cube';
 import { useUserStore } from '@/stores/user';
-import { flattenMenus, filterQuickMenus, findMenuChain } from '@/utils/menu';
+import { buildMenuSearchEntries, searchMenuEntries, type MenuSearchEntry } from '@/utils/menu';
 import { resolveIconComponent } from '@/utils/icons';
-
-interface SearchEntry {
-  url: string;
-  path: string;
-  pinYin: string;
-  initials: string;
-  icon?: string;
-  name?: string;
-}
 
 const visible = defineModel<boolean>({ default: false });
 
@@ -64,35 +55,10 @@ const userStore = useUserStore();
 const keyword = ref('');
 const inputRef = ref<{ focus?: () => void } | null>(null);
 
-const entries = computed<SearchEntry[]>(() => {
-  const result: SearchEntry[] = [];
-  for (const item of flattenMenus(filterQuickMenus(userStore.menus as MenuItem[]))) {
-    const url = item.url || '';
-    if (!url || item.visible === false) continue;
-    const chain = findMenuChain(userStore.menus as MenuItem[], url);
-    const path = chain.length ? chain.map((node) => node.displayName || node.name).join(' / ') : item.displayName || item.name;
-    result.push({
-      url: url.startsWith('/') ? url : `/${url}`,
-      path,
-      pinYin: item.pinYin ?? '',
-      initials: item.initials ?? '',
-      icon: item.icon,
-      name: item.name,
-    });
-  }
-  return result;
-});
+// searchable=false 的菜单不进入候选，但仍保留在菜单树里供页头匹配与路由使用
+const entries = computed(() => buildMenuSearchEntries(userStore.menus as MenuItem[]));
 
-const results = computed(() => {
-  const text = keyword.value.trim().toLowerCase();
-  const list = !text
-    ? entries.value
-    : entries.value.filter((item) => {
-        const haystack = `${item.path} ${item.pinYin} ${item.initials}`.toLowerCase();
-        return haystack.includes(text);
-      });
-  return list.slice(0, 30);
-});
+const results = computed(() => searchMenuEntries(entries.value, keyword.value));
 
 const activeUrl = computed(() => results.value[0]?.url ?? '');
 
@@ -111,7 +77,7 @@ function activateFirst() {
   go(activeUrl.value);
 }
 
-function iconOf(item: SearchEntry) {
+function iconOf(item: MenuSearchEntry) {
   return resolveIconComponent(item.icon) ?? resolveIconComponent(item.name);
 }
 </script>

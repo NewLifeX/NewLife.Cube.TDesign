@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
+  buildMenuSearchEntries,
   filterMenus,
   filterQuickMenus,
   findMenuByExactUrl,
@@ -7,12 +8,14 @@ import {
   findMenuChain,
   findMenuForPageHeader,
   flattenMenus,
+  isMenuSearchable,
   isQuickHiddenMenu,
   leafMenus,
   menuRemarkOf,
   menuTitleOf,
   mixSideMenus,
   resolveMenuIcon,
+  searchMenuEntries,
   topMenus,
   type MenuNode,
 } from '@/utils/menu';
@@ -34,6 +37,7 @@ const menuNode = (
   initials: patch.initials,
   children: patch.children ?? [],
   remark: patch.remark,
+  searchable: patch.searchable,
 });
 
 const menus: MenuNode[] = [
@@ -232,5 +236,110 @@ describe('菜单工具', () => {
     expect(topMenus(menus).map((item) => item.name)).toEqual(['School', 'Admin']);
     expect(mixSideMenus(menus, 1).map((item) => item.name)).toEqual(['Class', 'Student']);
     expect(mixSideMenus(menus, null).map((item) => item.name)).toEqual(['School', 'Admin']);
+  });
+});
+
+describe('菜单搜索 searchable', () => {
+  const tree = [
+    menuNode({
+      id: 1,
+      name: 'Admin',
+      displayName: '系统管理',
+      parentId: 0,
+      url: '/Admin',
+      children: [
+        menuNode({ id: 2, name: 'User', displayName: '用户', parentId: 1, url: '/Admin/User', pinYin: 'yonghu', initials: 'yh' }),
+        menuNode({ id: 3, name: 'TenantUser', displayName: '租户成员', parentId: 1, url: '/Admin/TenantUser', visible: false, searchable: false, pinYin: 'zuhuchengyuan', initials: 'zhcy' }),
+        menuNode({ id: 4, name: 'Audit', displayName: '审计成员', parentId: 1, url: '/Admin/Audit', searchable: false }),
+        menuNode({ id: 5, name: 'Ghost', displayName: '隐藏页', parentId: 1, url: '/Admin/Ghost', visible: false }),
+        menuNode({ id: 6, name: 'Role', displayName: '角色', parentId: 1, url: '/Admin/Role', searchable: true }),
+      ],
+    }),
+  ];
+
+  it('仅显式 searchable=false 不参与搜索，未标记与 true 保持参与', () => {
+    expect(isMenuSearchable(tree[0].children![0])).toBe(true);
+    expect(isMenuSearchable(tree[0].children![1])).toBe(false);
+    expect(isMenuSearchable(tree[0].children![4])).toBe(true);
+    expect(isMenuSearchable(undefined)).toBe(false);
+  });
+
+  it('搜索候选排除 searchable=false，未标记的隐藏菜单沿用既有行为', () => {
+    const entries = buildMenuSearchEntries(tree);
+    expect(entries.map((item) => item.url)).toEqual(['/Admin', '/Admin/User', '/Admin/Role']);
+    expect(searchMenuEntries(entries, '成员')).toEqual([]);
+    expect(searchMenuEntries(entries, 'zhcy')).toEqual([]);
+    expect(searchMenuEntries(entries, 'zuhu')).toEqual([]);
+    expect(searchMenuEntries(entries, 'yh').map((item) => item.url)).toEqual(['/Admin/User']);
+  });
+
+  it('侧栏关键字过滤不命中 searchable=false，命中分组时也不带出这些子菜单', () => {
+    expect(filterMenus(tree, '成员')).toEqual([]);
+    expect(filterMenus(tree, 'zhcy')).toEqual([]);
+    const byGroup = filterMenus(tree, '系统管理');
+    expect(byGroup[0].children?.map((item) => item.name)).toEqual(['User', 'Ghost', 'Role']);
+    const byChild = filterMenus(tree, 'yh');
+    expect(byChild[0].children?.map((item) => item.name)).toEqual(['User']);
+  });
+
+  it('searchable=false 仍保留在菜单树中，页头匹配、面包屑与路由链路不变', () => {
+    expect(findMenuForPageHeader(tree, '/Admin/TenantUser/Manage')?.name).toBe('TenantUser');
+    expect(findMenuByExactUrl(tree, '/Admin/TenantUser')?.name).toBe('TenantUser');
+    expect(findMenuChain(tree, '/Admin/Audit').map((item) => item.name)).toEqual(['Admin', 'Audit']);
+    expect(findMenuByUrl(tree, '/Admin/TenantUser')?.name).toBe('TenantUser');
+    expect(leafMenus(tree).map((item) => item.name)).toContain('TenantUser');
+  });
+
+  describe('禁搜目录下的可搜项', () => {
+    const nested = [
+      menuNode({
+        id: 10,
+        name: 'Ops',
+        displayName: '运维中心',
+        parentId: 0,
+        url: '/Ops',
+        children: [
+          menuNode({
+            id: 11,
+            parentId: 10,
+            name: 'Internal',
+            displayName: '内部专区',
+            url: '/Ops/Internal',
+            searchable: false,
+            pinYin: 'neibuzhuanqu',
+            initials: 'nbzq',
+            children: [menuNode({ id: 12, parentId: 11, name: 'Job', displayName: '定时作业', url: '/Ops/Internal/Job', pinYin: 'dingshizuoye', initials: 'dszy' })],
+          }),
+          menuNode({ id: 13, parentId: 10, name: 'Log', displayName: '日志', url: '/Ops/Log' }),
+        ],
+      }),
+    ];
+
+    it('只命中上级目录时，不把禁搜目录（及其可搜子项）带回', () => {
+      const result = filterMenus(nested, '运维');
+      expect(result).toHaveLength(1);
+      expect(result[0].children?.map((item) => item.name)).toEqual(['Log']);
+    });
+
+    it('直接命中禁搜目录下的可搜项时，禁搜目录仅作为祖先保留结构', () => {
+      const result = filterMenus(nested, 'dszy');
+      expect(result[0].children?.map((item) => item.name)).toEqual(['Internal']);
+      expect(result[0].children?.[0].children?.map((item) => item.name)).toEqual(['Job']);
+    });
+
+    it('输入禁搜目录名不会命中其子项，可搜祖先名和子项自身名称仍然命中', () => {
+      const entries = buildMenuSearchEntries(nested);
+      const job = entries.find((item) => item.url === '/Ops/Internal/Job')!;
+      // 展示路径保留完整层级，匹配路径不含禁搜祖先
+      expect(job.path).toBe('运维中心 / 内部专区 / 定时作业');
+      expect(job.searchPath).toBe('运维中心 / 定时作业');
+
+      expect(searchMenuEntries(entries, '内部专区')).toEqual([]);
+      expect(searchMenuEntries(entries, 'neibuzhuanqu')).toEqual([]);
+      expect(searchMenuEntries(entries, 'nbzq')).toEqual([]);
+      expect(searchMenuEntries(entries, '定时').map((item) => item.url)).toEqual(['/Ops/Internal/Job']);
+      expect(searchMenuEntries(entries, 'dszy').map((item) => item.url)).toEqual(['/Ops/Internal/Job']);
+      expect(searchMenuEntries(entries, '运维').map((item) => item.url)).toEqual(['/Ops', '/Ops/Internal/Job', '/Ops/Log']);
+    });
   });
 });
