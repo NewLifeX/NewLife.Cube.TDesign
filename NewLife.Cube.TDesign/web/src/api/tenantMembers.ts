@@ -10,13 +10,15 @@
 import { createApiClient, createRequest } from '@newlifex/cube';
 import { api, handleUnauthorized } from '@/api';
 import { languageHeaders } from '@/utils/language';
+import { tenantHeaders } from '@/utils/tenant';
 import { translate } from '@/utils/i18n';
 
 const request = createRequest(
   createApiClient({
     baseURL: '',
     tokenManager: api.tokenManager,
-    additionalRequestHeaders: () => ({ ...languageHeaders() }),
+    // 成员页操作的是当前租户下的关系：带语言头，租户头沿用全局口径
+    additionalRequestHeaders: () => ({ ...languageHeaders(), ...tenantHeaders() }),
     onUnauthorized: handleUnauthorized,
   }),
 );
@@ -77,15 +79,19 @@ function rowsOf(res: unknown): Array<Record<string, unknown>> {
 /**
  * 拉取某租户的全部成员（接口仍分页，逐页拉完）。
  *
+ * 主仓 `TenantUserController` 继承实体控制器，列表走 API 路由 `/api/Admin/TenantUser`（`?tenantId=` 过滤），
+ * 不存在单独的读路径；这里统一带租户编号，缺失时直接返回空，避免误拉全员。
+ *
  * @param tenantId 租户编号
  * @returns 成员行列表
  */
 export async function fetchTenantMembers(tenantId: number): Promise<TenantMemberRow[]> {
+  if (!tenantId) return [];
   const rows: Array<Record<string, unknown>> = [];
   const pageSize = 200;
   for (let pageIndex = 1; pageIndex <= 50; pageIndex++) {
     const res = await request<Record<string, unknown>[]>({
-      url: '/Admin/TenantUser',
+      url: '/api/Admin/TenantUser',
       method: 'get',
       params: { tenantId, pageIndex, pageSize },
     });
@@ -97,29 +103,46 @@ export async function fetchTenantMembers(tenantId: number): Promise<TenantMember
 }
 
 /**
- * 拉取可分配角色（角色缓存列表）。
+ * 拉取可分配角色：按当前租户过滤（只看该租户允许的角色，避免出现其它租户/系统角色）。
  *
- * @returns 角色选项
+ * @param tenantId 租户编号
+ * @returns 角色选项；租户不存在或无角色时返回空数组
  */
-export async function fetchTenantRoles(): Promise<TenantRoleOption[]> {
+export async function fetchTenantRoles(tenantId: number): Promise<TenantRoleOption[]> {
+  if (!tenantId) return [];
+  const tenantRes = await request<Record<string, unknown>>({ url: `/api/Admin/Tenant/${tenantId}`, method: 'get' });
+  const tenant = (tenantRes?.data ?? {}) as Record<string, unknown>;
+  const allowed = String(pick(tenant, 'roleIds') ?? '')
+    .split(/[,;]/)
+    .map((item) => Number(item.trim()) || 0)
+    .filter((id) => id > 0);
+
   const res = await request<Array<Record<string, unknown>>>({
-    url: '/Admin/Role',
+    url: '/api/Admin/Role',
     method: 'get',
     params: { pageIndex: 1, pageSize: 200 },
   });
-  return rowsOf(res)
+  const roles = rowsOf(res)
     .map((row) => ({ id: Number(pick(row, 'id') ?? 0) || 0, name: String(pick(row, 'name') ?? '') }))
     .filter((role) => role.id > 0);
+  // 租户配置了角色范围时只保留范围内的角色；未配置（空）时沿用全部角色（与后端 TenantMemberRules 一致）
+  return allowed.length ? roles.filter((role) => allowed.includes(role.id)) : roles;
 }
 
 /**
- * 模糊搜索用户（复用 `/Cube/UserSearch`，取前 20 条）。
+ * 模糊搜索用户（复用 `/Cube/UserSearch`，取前 20 条），带当前租户作用域，避免搜到其它租户的用户。
  *
  * @param keyword 关键字
+ * @param tenantId 租户编号（附加为查询参数，服务端按租户数据权限过滤）
  * @returns 用户选项，`label` 为昵称（附带用户名便于区分）
  */
-export async function searchUsers(keyword: string): Promise<Array<{ value: number; label: string }>> {
-  const res = await api.client.get('/Cube/UserSearch', { params: { key: keyword || undefined } });
+export async function searchUsers(
+  keyword: string,
+  tenantId?: number,
+): Promise<Array<{ value: number; label: string }>> {
+  const res = await api.client.get('/Cube/UserSearch', {
+    params: { key: keyword || undefined, tenantId: tenantId || undefined },
+  });
   const list = rowsOf(res).slice(0, 20);
   return list
     .map((row) => {
@@ -141,7 +164,7 @@ export async function searchUsers(keyword: string): Promise<Array<{ value: numbe
  */
 export async function addTenantMember(tenantId: number, userId: number, roleIds: number[]): Promise<void> {
   await request({
-    url: '/Admin/TenantUser/AddMember',
+    url: '/api/Admin/TenantUser/AddMember',
     method: 'post',
     params: { tenantId, userId, roleIds: roleIds.join(',') },
   });
@@ -154,7 +177,7 @@ export async function addTenantMember(tenantId: number, userId: number, roleIds:
  * @param enable 是否启用
  */
 export async function toggleTenantMember(memberId: number, enable: boolean): Promise<void> {
-  await request({ url: '/Admin/TenantUser/ToggleMember', method: 'post', params: { id: memberId, enable } });
+  await request({ url: '/api/Admin/TenantUser/ToggleMember', method: 'post', params: { id: memberId, enable } });
 }
 
 /**
@@ -163,7 +186,7 @@ export async function toggleTenantMember(memberId: number, enable: boolean): Pro
  * @param memberId 成员关系编号
  */
 export async function removeTenantMember(memberId: number): Promise<void> {
-  await request({ url: '/Admin/TenantUser/RemoveMember', method: 'post', params: { id: memberId } });
+  await request({ url: '/api/Admin/TenantUser/RemoveMember', method: 'post', params: { id: memberId } });
 }
 
 /** 业务失败提示的统一文案（后端消息优先） */

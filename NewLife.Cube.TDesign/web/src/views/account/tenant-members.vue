@@ -12,7 +12,12 @@
             {{ $t('返回我的租户') }}
           </t-button>
           <t-button variant="outline" :loading="loading" data-testid="members-refresh" @click="load">{{ $t('刷新') }}</t-button>
-          <t-button v-if="tenantId" variant="outline" data-testid="members-relations" @click="router.push({ path: '/Admin/TenantUser', query: { tenantId: String(tenantId) } })">
+          <t-button
+            v-if="tenantId"
+            variant="outline"
+            data-testid="members-relationships"
+            @click="router.push({ path: '/Admin/TenantUser', query: { tenantId: String(tenantId) } })"
+          >
             {{ $t('租户关系列表') }}
           </t-button>
         </t-space>
@@ -47,8 +52,17 @@
               class="role-select"
               data-testid="members-role-select"
             />
+            <!-- 一次性提交表单新增：用户 + 角色，租户编号由当前页作用域带入 -->
             <t-button theme="primary" :loading="acting" data-testid="members-add-submit" @click="onAdd">
               {{ $t('加入租户') }}
+            </t-button>
+            <!-- 查询参数预填新增表单：租户编号直接从路由带过去，省去手工选择 -->
+            <t-button
+              variant="outline"
+              data-testid="members-add-form"
+              @click="openAddForm"
+            >
+              {{ $t('新增关系（预填租户）') }}
             </t-button>
           </div>
         </div>
@@ -129,21 +143,28 @@ const columns = [
   { colKey: 'operations', title: $t('操作'), width: 160, align: 'center' as const },
 ];
 
-/** 加载成员与角色 */
+/**
+ * 加载成员与角色：两者独立，任一失败不影响另一部分展示，错误分别提示。
+ */
 async function load() {
   if (!tenantId.value) return;
   loading.value = true;
   error.value = '';
-  try {
-    const [list, roleList] = await Promise.all([fetchTenantMembers(tenantId.value), fetchTenantRoles()]);
-    members.value = list;
-    roles.value = roleList;
-  } catch (ex) {
+  const [membersResult, rolesResult] = await Promise.allSettled([
+    fetchTenantMembers(tenantId.value),
+    fetchTenantRoles(tenantId.value),
+  ]);
+  if (membersResult.status === 'fulfilled') members.value = membersResult.value;
+  else {
     members.value = [];
-    error.value = tenantMemberError(ex);
-  } finally {
-    loading.value = false;
+    error.value = $t('成员列表加载失败：{0}', tenantMemberError(membersResult.reason));
   }
+  if (rolesResult.status === 'fulfilled') roles.value = rolesResult.value;
+  else {
+    roles.value = [];
+    MessagePlugin.warning($t('角色列表加载失败：{0}', tenantMemberError(rolesResult.reason)));
+  }
+  loading.value = false;
 }
 
 /**
@@ -156,7 +177,7 @@ function onUserSearch(keyword: string) {
   searchTimer = setTimeout(async () => {
     searching.value = true;
     try {
-      userOptions.value = await searchUsers((keyword ?? '').trim());
+      userOptions.value = await searchUsers((keyword ?? '').trim(), tenantId.value);
     } catch {
       userOptions.value = [];
     } finally {
@@ -226,6 +247,17 @@ async function onRemove(row: TenantMemberRow) {
 }
 
 onMounted(load);
+
+/**
+ * 打开实体新增表单（查询参数预填租户）。
+ *
+ * 不重复实现“成员管理页”：这是租户关系实体的标准新增入口，租户编号经查询参数预填，
+ * 与「我的租户 → 成员管理」页里的快捷加入互补，二者使用同一租户作用域。
+ */
+function openAddForm() {
+  if (!tenantId.value) return;
+  void router.push({ name: 'DynamicPage', params: { type: ['Admin', 'TenantUser'] }, query: { tenantId: String(tenantId.value) } });
+}
 </script>
 
 <style scoped>
