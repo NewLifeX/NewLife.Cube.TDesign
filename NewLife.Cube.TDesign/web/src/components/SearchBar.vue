@@ -192,6 +192,11 @@ const expanded = ref(false);
 const lovLoader = createLovLoader(api.client as never);
 const lovOptions = ref<Record<string, LovOption[]>>({});
 
+/**
+ * 渲染前的搜索项：全部字段（含关键字、含被隐藏的裸数值列）。
+ * 构建请求参数仍使用原始字段列表，隐藏列的历史值不会被静默丢弃。
+ */
+
 /** 关键字查询项（kind=keyword）：最后一个查询项，紧邻搜索按钮且无标签 */
 const keywordField = computed(() => props.fields.find((field) => isKeywordField(field)));
 const keywordName = computed(() => keywordField.value?.name ?? 'q');
