@@ -1,7 +1,7 @@
 /**
  * 列表列宽：最小/最大区间自适应（SPA-21s）。
  *
- * 后端 `ListField.MinWidth` / `ColumnMaxWidth` 以元数据 `minWidth` / `columnMaxWidth` 下发。约定：
+ * 后端 `ListField.MinWidth` / `MaxWidth` 以元数据 `minWidth` / `maxWidth` 下发。约定：
  * - 未声明区间的列保持原宽度（由共享包 `resolveColumnWidth` 给出，可能是固定像素或 undefined 自适应）；
  * - 声明区间的列不输出固定列宽，交给表格按内容撑开，并在最小/最大之间取值；
  * - 内容超过上限时省略，悬浮显示全文；

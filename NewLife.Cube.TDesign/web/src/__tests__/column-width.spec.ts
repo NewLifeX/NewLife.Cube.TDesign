@@ -6,7 +6,7 @@ const field = (patch: Record<string, unknown>): DataField => ({ name: 'Value', t
 
 describe('列宽最小最大自适应', () => {
   it('声明区间 → 不输出固定宽度，并按 min/max 约束', () => {
-    const config = resolveColumnWidthConfig(field({ minWidth: 140, columnMaxWidth: 320 }), 100);
+    const config = resolveColumnWidthConfig(field({ minWidth: 140, maxWidth: 320 }), 100);
     expect(config.width).toBeUndefined();
     expect(config.adaptive).toBe(true);
     expect(config.fixed).toBe(false);
@@ -15,7 +15,7 @@ describe('列宽最小最大自适应', () => {
   });
 
   it('区间相等等价固定宽度', () => {
-    const config = resolveColumnWidthConfig(field({ minWidth: 160, columnMaxWidth: 160 }), undefined);
+    const config = resolveColumnWidthConfig(field({ minWidth: 160, maxWidth: 160 }), undefined);
     expect(config.width).toBe(160);
     expect(config.adaptive).toBe(false);
     expect(config.fixed).toBe(true);
@@ -29,7 +29,7 @@ describe('列宽最小最大自适应', () => {
 
 describe('区间列样式', () => {
   it('上限写成 max-width，并带上省略所需的溢出样式（区间按 camelCase 读取）', () => {
-    expect(widthRangeStyle(field({ minWidth: 120, columnMaxWidth: 240 }))).toEqual({
+    expect(widthRangeStyle(field({ minWidth: 120, maxWidth: 240 }))).toEqual({
       minWidth: '120px',
       maxWidth: '240px',
       overflow: 'hidden',
@@ -41,7 +41,7 @@ describe('区间列样式', () => {
 
   it('生成的选择器包含列 class 与 max-width 声明', () => {
     const css = buildColumnRangeCss([
-      { name: 'GrantType', field: field({ name: 'GrantType', minWidth: 120, columnMaxWidth: 260 }) },
+      { name: 'GrantType', field: field({ name: 'GrantType', minWidth: 120, maxWidth: 260 }) },
       { name: 'Id', field: field({ name: 'Id', primaryKey: true }) },
     ]);
     expect(css).toContain('.cube-table-scroll .cube-col-GrantType');

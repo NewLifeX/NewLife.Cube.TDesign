@@ -16,7 +16,7 @@ describe('字段元数据容错读取', () => {
   it('camelCase 与 PascalCase 都能取到', () => {
     expect(readMeta({ mapProvider: { entity: 'User' } }, 'MapProvider')).toEqual({ entity: 'User' });
     expect(readMeta({ MinWidth: 120 }, 'minWidth')).toBe(120);
-    expect(readMeta({ columnMaxWidth: 240 }, 'ColumnMaxWidth')).toBe(240);
+    expect(readMeta({ maxWidth: 240 }, 'MaxWidth')).toBe(240);
   });
 
   it('mapProvider 兼容大小写并归一字段', () => {
@@ -75,16 +75,16 @@ describe('关联表检索', () => {
 });
 
 describe('列宽区间', () => {
-  it('读取 minWidth / columnMaxWidth，并纠正反向区间', () => {
-    expect(resolveWidthRange(field({ minWidth: 120, columnMaxWidth: 240 }))).toEqual({ min: 120, max: 240 });
+  it('读取 minWidth / maxWidth，并纠正反向区间', () => {
+    expect(resolveWidthRange(field({ minWidth: 120, maxWidth: 240 }))).toEqual({ min: 120, max: 240 });
     // 写反的区间自动交换
-    expect(resolveWidthRange(field({ minWidth: 200, columnMaxWidth: 160 }))).toEqual({ min: 160, max: 200 });
+    expect(resolveWidthRange(field({ minWidth: 200, maxWidth: 160 }))).toEqual({ min: 160, max: 200 });
     // 只给下限时上限按默认 420 封顶
     expect(resolveWidthRange(field({ minWidth: 100 }))).toEqual({ min: 100, max: 420 });
   });
 
   it('未声明区间返回 null', () => {
     expect(resolveWidthRange(field({ width: 120 }))).toBeNull();
-    expect(resolveWidthRange(field({ minWidth: 0, columnMaxWidth: -1 }))).toBeNull();
+    expect(resolveWidthRange(field({ minWidth: 0, maxWidth: -1 }))).toBeNull();
   });
 });

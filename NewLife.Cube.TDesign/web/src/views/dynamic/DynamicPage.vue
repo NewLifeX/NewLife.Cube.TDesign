@@ -728,7 +728,7 @@ const columnRangeCss = computed(() =>
 const columns = computed(() => {
   const audit = auditMode.value;
   const list: any[] = displayFields.value.map((field) => {
-    // 声明 minWidth/columnMaxWidth 的列按区间自适应，未声明的列保持原宽度（SPA-21s）
+    // 声明 minWidth/maxWidth 的列按区间自适应，未声明的列保持原宽度（SPA-21s）
     const widthConfig = resolveColumnWidthConfig(field, resolveColumnWidth(field));
     const kind = audit ? auditColumnKind(field) : '';
     const column: Record<string, unknown> = {
@@ -2575,7 +2575,7 @@ onBeforeUnmount(() => {
   }
 }
 
-/* 声明 minWidth / columnMaxWidth 的列：不设固定宽度，按 min/max 约束自适应（SPA-21s）。
+/* 声明 minWidth / maxWidth 的列：不设固定宽度，按 min/max 约束自适应（SPA-21s）。
    具体 min-width / max-width 由列样式表按字段注入；这里给出上限时的省略与不换行。 */
 .cube-table-scroll :deep(.cube-col-adaptive) {
   white-space: nowrap;
@@ -2595,7 +2595,7 @@ onBeforeUnmount(() => {
   white-space: normal;
   word-break: break-word;
   line-height: 1.6;
-  /* 详情列恒为区间列（后端给 MinWidth/ColumnMaxWidth）：覆盖 .cube-col-adaptive 的单行省略，允许换行阅读 */
+  /* 详情列恒为区间列（后端给 MinWidth/MaxWidth）：覆盖 .cube-col-adaptive 的单行省略，允许换行阅读 */
   max-width: none !important;
   overflow: visible !important;
   text-overflow: clip !important;

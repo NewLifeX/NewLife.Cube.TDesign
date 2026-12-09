@@ -3,7 +3,7 @@
  *
  * 日志不是普通 CRUD：审计场景的核心是「谁在什么时候做了什么、成功还是失败、失败原因是什么」。
  * 主仓 `LogController` 把 XLog 的 `Success` 列改名为 `Result` 并下发布尔值（列表着色 success/danger），
- * `Remark` 是详细信息（MinWidth 320 / ColumnMaxWidth 640），`Kind` 为日志种类。
+ * `Remark` 是详细信息（MinWidth 320 / MaxWidth 640），`Kind` 为日志种类。
  * 本模块提供日志实体的识别规则与审计列分类，由列表页按实体名套用，避免给所有列表套同一排版。
  */
 import type { DataField } from '@newlifex/cube';
