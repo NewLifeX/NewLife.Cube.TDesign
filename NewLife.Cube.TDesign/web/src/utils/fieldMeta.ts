@@ -11,6 +11,8 @@
  */
 import type { DataField } from '@newlifex/cube';
 
+import { buildMapSearchRequest, isUserProvider as isUserProviderShared, toMapOption as toMapOptionShared } from '@newlifex/cube';
+
 /** 关联表信息（后端 `mapProvider`），字段均可缺省 */
 export interface MapProviderMeta {
   /** 实体名，如 User / Tenant / Department */
@@ -153,32 +155,35 @@ export function isRemoteMapSearchField(field: DataField | null | undefined): boo
 }
 
 /**
- * 关联表列表接口地址：用户走服务接口 `/Cube/UserSearch`，其余走实体列表端点（浏览器地址需带 /api 前缀）。
+ * 关联表列表接口地址：用户走服务接口 `/Cube/UserSearch`，其余走实体列表端点。
  *
- * 主仓实体列表的 API 路由是 `/api/[area]/[controller]`，控制器都在 Admin 区域，
- * 因此返回 `/api/Admin/{entity}`；`mapProvider.table` 只用于展示/兜底，不作为路由段。
+ * 区域按后端下发的 `mapProvider.area` 拼 `/api/{area}/{entity}`，缺失时回退 Admin。
  *
  * @param provider 关联表信息
  * @returns 检索接口地址；无 entity 时返回空串
  */
 export function providerSearchPath(provider: MapProviderMeta | null | undefined): string {
-  const entity = String(provider?.entity ?? '').trim();
-  if (!entity) return '';
-  if (isUserProvider(provider)) return '/Cube/UserSearch';
-  return `/api/Admin/${entity}`;
-}
-
-/** 关联表是否用户（走专用模糊检索接口） */
-export function isUserProvider(provider: MapProviderMeta | null | undefined): boolean {
-  const entity = String(provider?.entity ?? '').trim().toLowerCase();
-  return entity === 'user' || entity === 'userentity';
+  if (!String(provider?.entity ?? '').trim()) return '';
+  return buildMapSearchRequest(provider as never, '').url;
 }
 
 /**
- * 生成关联行下拉选项；显示名缺失时回退 `displayName` / `name` / `code` / 关联键。
+ * 关联表是否用户（走专用模糊检索接口）。
  *
- * 搜索值取 `mapProvider.display` 对应的**显示名**而非主键：搜索列的过滤参数是关联键字段名
- * （如 `UserName`），后端按该字段做模糊匹配，提交主键只会变成精确等值、查不到任何行。
+ * 判定已上收到 `@newlifex/cube`；本皮肤额外把历史写法 `UserEntity` 也算用户表。
+ *
+ * @param provider 关联表信息
+ * @returns 用户实体返回 true
+ */
+export function isUserProvider(provider: MapProviderMeta | null | undefined): boolean {
+  if (String(provider?.entity ?? '').trim().toLowerCase() === 'userentity') return true;
+  return isUserProviderShared(provider);
+}
+
+/**
+ * 生成关联行下拉选项。
+ *
+ * 键与显示字段的归一走共享包；本皮肤额外认 `code` 作为显示字段兜底。
  *
  * @param row 数据行
  * @param provider 关联表信息
@@ -189,20 +194,16 @@ export function mapProviderOption(
   provider: MapProviderMeta | null | undefined,
 ): { value: number | string; label: string } | null {
   if (!row || typeof row !== 'object') return null;
-  const keyName = provider?.key || 'Id';
-  const raw = readMeta(row, keyName) ?? readMeta(row, 'id');
 
+  // 搜索项提交的是「显示名」而不是主键：后端按显示名列做模糊匹配，提交主键会退化成精确等值
   const display =
     (provider?.display ? firstText(row, [provider.display]) : '') ||
     firstText(row, ['displayName', 'name', 'code']);
-
   if (display) return { value: display, label: display };
-  if (raw === undefined || raw === null || String(raw).trim() === '') return null;
 
-  // 显示名缺失（后端未返回该列）时退回关联键，至少保证可选
-  const numeric = Number(raw);
-  const value = Number.isFinite(numeric) && String(raw).trim() !== '' ? numeric : String(raw);
-  return { value, label: String(raw) };
+  // 显示名缺失时退回关联键，至少保证可选
+  const one = toMapOptionShared(provider as never, row);
+  return one ? { value: one.value, label: one.label } : null;
 }
 
 /**
