@@ -11,7 +11,7 @@
  */
 import type { DataField } from '@newlifex/cube';
 
-import { buildMapSearchRequest, isUserProvider as isUserProviderShared, toMapOption as toMapOptionShared } from '@newlifex/cube';
+import { buildMapSearchRequest, isUserProvider as isUserProviderShared, resolveWidthRange as resolveWidthRangeShared, toMapOption as toMapOptionShared } from '@newlifex/cube';
 
 /** 关联表信息（后端 `mapProvider`），字段均可缺省 */
 export interface MapProviderMeta {
@@ -207,18 +207,16 @@ export function mapProviderOption(
 }
 
 /**
- * 列表列宽声明（SPA-21s）：`minWidth` / `columnMaxWidth`。
+ * 列宽区间（SPA-21s）。
  *
- * 区间相等等价于固定宽度；只有最小值时按最小值起步并在内容长时继续撑开（交由 auto 列宽，见调用方）。
+ * 区间归一已上收到 `@newlifex/cube`：单端补齐默认上下限、写反自动交换。
+ * 这里保留本皮肤的历史导出名。
  *
  * @param field 列表字段元数据
- * @returns 归一后的区间；均未声明时返回 null
+ * @returns 归一后的区间；未声明时返回 null
  */
 export function resolveWidthRange(field: DataField | null | undefined): { min?: number; max?: number } | null {
   if (!field) return null;
-  const min = toPositiveNumber(readMeta(field, 'minWidth'));
-  const max = toPositiveNumber(readMeta(field, 'columnMaxWidth'));
-  if (!min && !max) return null;
-  if (min && max && max < min) return { min: max, max: min };
-  return { min, max };
+  const range = resolveWidthRangeShared(field);
+  return range ? { min: range.min, max: range.max } : null;
 }

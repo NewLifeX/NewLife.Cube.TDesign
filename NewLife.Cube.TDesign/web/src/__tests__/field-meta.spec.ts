@@ -77,8 +77,10 @@ describe('关联表检索', () => {
 describe('列宽区间', () => {
   it('读取 minWidth / columnMaxWidth，并纠正反向区间', () => {
     expect(resolveWidthRange(field({ minWidth: 120, columnMaxWidth: 240 }))).toEqual({ min: 120, max: 240 });
-    expect(resolveWidthRange(field({ MinWidth: 200, ColumnMaxWidth: 160 }))).toEqual({ min: 160, max: 200 });
-    expect(resolveWidthRange(field({ minWidth: 100 }))).toEqual({ min: 100, max: undefined });
+    // 写反的区间自动交换
+    expect(resolveWidthRange(field({ minWidth: 200, columnMaxWidth: 160 }))).toEqual({ min: 160, max: 200 });
+    // 只给下限时上限按默认 420 封顶
+    expect(resolveWidthRange(field({ minWidth: 100 }))).toEqual({ min: 100, max: 420 });
   });
 
   it('未声明区间返回 null', () => {

@@ -28,8 +28,8 @@ describe('列宽最小最大自适应', () => {
 });
 
 describe('区间列样式', () => {
-  it('上限写成 max-width，并带上省略所需的溢出样式', () => {
-    expect(widthRangeStyle(field({ MinWidth: 120, ColumnMaxWidth: 240 }))).toEqual({
+  it('上限写成 max-width，并带上省略所需的溢出样式（区间按 camelCase 读取）', () => {
+    expect(widthRangeStyle(field({ minWidth: 120, columnMaxWidth: 240 }))).toEqual({
       minWidth: '120px',
       maxWidth: '240px',
       overflow: 'hidden',
