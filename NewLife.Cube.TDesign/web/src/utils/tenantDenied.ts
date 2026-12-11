@@ -47,3 +47,17 @@ export function canSwitchFromDenied(info: TenantDeniedSource | null | undefined)
   if ((info.tenantId ?? 0) <= 0) return false;
   return (info.tenants?.length ?? 0) > 0;
 }
+
+/**
+ * 登录配置里的租户字段
+ *
+ * 后端 /Auth/LoginConfig 早已下发，但共享包 `LoginConfig` 类型尚未纳入
+ * （已在本仓库源码补上，等发版后即可删除本接口）。登录页用它断言，避免为
+ * 三个字段整包升级。
+ */
+export interface LoginTenantFields {
+  /** 是否在登录页显示当前租户（后端已用 EnableTenant && LoginShowTenant 合成） */
+  loginShowTenant?: boolean;
+  /** 当前解析到的租户名 */
+  tenantName?: string | null;
+}
