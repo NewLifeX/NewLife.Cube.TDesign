@@ -260,6 +260,12 @@ const mailEnabled = computed(() => loginConfig.value?.login?.mail === true);
 const registerEnabled = computed(() => loginConfig.value?.register?.enabled === true);
 const forgotEnabled = computed(() => smsEnabled.value || mailEnabled.value);
 const enableTenant = computed(() => loginConfig.value?.enableTenant === true);
+// 已开启「登录页显示租户」且解析到租户时提示，避免用户进到默认租户而毫不知情
+const tenantTip = computed(() => {
+  const cfg = loginConfig.value;
+  if (!cfg?.loginShowTenant || !cfg.tenantName) return '';
+  return $t('正在登录：{0}', cfg.tenantName);
+});
 
 onMounted(async () => {
   if (api.tokenManager.getToken()) {

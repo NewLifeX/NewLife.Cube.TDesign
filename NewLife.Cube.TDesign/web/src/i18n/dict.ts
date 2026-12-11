@@ -629,6 +629,7 @@ export const DICT: Record<string, string> = {
   "追踪编号": "Trace ID",
   "错误详情": "Error details",
   "租户编码": "Tenant code",
+  "正在登录：{0}": "Signing in to: {0}",
   "记住登录状态": "Remember me",
   "请输入 Authenticator 验证码或备用码": "Enter the authenticator code or a backup code",
   "刷新验证码": "Refresh captcha",
