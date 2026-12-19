@@ -32,19 +32,34 @@ const SEED_USERS = [
 ];
 const SEED_NAMES = [...SEED_USERS.map((user) => user.Name), '张明', '李静', '王浩', '赵雪'];
 
-const AI_ANSWER = [
-  '## 用户数据概览',
-  '',
-  '当前列表共 **4** 名用户，平均年龄 30.3 岁，全部处于启用状态。',
-  '',
-  '| 指标 | 数值 |',
-  '| --- | --- |',
-  '| 用户总数 | 4 |',
-  '| 平均年龄 | 30.3 |',
-  '| 启用比例 | 100% |',
-  '',
-  '> 建议按角色与部门维度继续下钻，定位长期未登录账号。',
-].join('\n');
+const AI_ANSWER = {
+  'zh-CN': [
+    '## 用户数据概览',
+    '',
+    '当前列表共 **4** 名用户，平均年龄 30.3 岁，全部处于启用状态。',
+    '',
+    '| 指标 | 数值 |',
+    '| --- | --- |',
+    '| 用户总数 | 4 |',
+    '| 平均年龄 | 30.3 |',
+    '| 启用比例 | 100% |',
+    '',
+    '> 建议按角色与部门维度继续下钻，定位长期未登录账号。',
+  ].join('\n'),
+  'en-US': [
+    '## User overview',
+    '',
+    'The current list has **4** users, average age 30.3, all enabled.',
+    '',
+    '| Metric | Value |',
+    '| --- | --- |',
+    '| Users | 4 |',
+    '| Average age | 30.3 |',
+    '| Enabled | 100% |',
+    '',
+    '> Drill down by role and department to find long-inactive accounts.',
+  ].join('\n'),
+};
 
 const log = (...args) => console.log('[shots]', ...args);
 
@@ -61,13 +76,16 @@ async function shot(page, dir, name, clip) {
   return { name, file, size };
 }
 
-async function login(page) {
+async function login(page, lang = 'zh-CN') {
+  const isZh = lang !== 'en-US' && !String(lang).toLowerCase().startsWith('en');
+  const userPlaceholder = isZh ? '请输入用户名' : 'Enter username';
+  const passPlaceholder = isZh ? '请输入密码' : 'Enter password';
   await page.goto('/login');
-  await page.getByPlaceholder('请输入用户名').waitFor();
+  await page.getByPlaceholder(userPlaceholder).waitFor();
   await settle(page, 800);
-  await page.getByPlaceholder('请输入用户名').fill('admin');
-  await page.getByPlaceholder('请输入密码').fill('admin');
-  await page.getByRole('button', { name: '登录' }).click();
+  await page.getByPlaceholder(userPlaceholder).fill('admin');
+  await page.getByPlaceholder(passPlaceholder).fill('admin');
+  await page.getByRole('button', { name: isZh ? '登录' : 'Sign in', exact: true }).click();
   await page.waitForURL('**/home', { timeout: 30000 });
   // 等“登录成功”提示消失、工作台图表完成首屏绘制
   await page.locator('.t-message').first().waitFor({ state: 'hidden', timeout: 15000 }).catch(() => {});
@@ -87,8 +105,8 @@ async function waitChart(page) {
 }
 
 /** 通过“列设置”隐藏指定列（按表头文字匹配，兼容中英文元数据） */
-async function hideColumns(page, titles) {
-  const trigger = page.getByRole('button', { name: '列设置' });
+async function hideColumns(page, titles, lang = 'zh-CN') {
+  const trigger = page.getByRole('button', { name: lang === 'en-US' ? 'Columns' : '列设置' });
   await trigger.click();
   const popup = page.locator('.column-setting').first();
   await popup.waitFor({ timeout: 10000 });
@@ -139,12 +157,33 @@ async function enableAi(page) {
   }
 }
 
-async function mockAi(page) {
+/** 读取站点 AI 开关（截图后恢复用） */
+async function readAiSwitch(page) {
+  const res = await page.request.get('/api/Admin/Cube');
+  if (!res.ok()) return null;
+  const json = await res.json().catch(() => null);
+  return typeof json?.data?.aiSwitch === 'boolean' ? json.data.aiSwitch : null;
+}
+
+/** 恢复站点 AI 开关；只改 aiSwitch，保留其它配置 */
+async function restoreAi(page, original) {
+  if (original === null || original === undefined) return;
+  const res = await page.request.get('/api/Admin/Cube');
+  if (!res.ok()) return;
+  const json = await res.json().catch(() => null);
+  if (json?.data && json.data.aiSwitch !== original) {
+    json.data.aiSwitch = original;
+    await page.request.put('/api/Admin/Cube', { data: json.data }).catch(() => {});
+  }
+}
+
+async function mockAi(page, lang = 'zh-CN') {
+  const answer = AI_ANSWER[lang] ?? AI_ANSWER['zh-CN'];
   await page.route('**/Ai/AiChat', async (route) => {
     const events = [
       { type: 'tool_call_start', toolCallId: 't1', name: 'query_data' },
       { type: 'tool_call_done', toolCallId: 't1', name: 'query_data', result: '{"count":4}' },
-      { type: 'content_delta', content: AI_ANSWER },
+      { type: 'content_delta', content: answer },
       { type: 'message_done' },
     ];
     await route.fulfill({
@@ -193,6 +232,7 @@ async function fillParameterForm(page, dialog, lang) {
 async function captureLanguage(browser, lang) {
   const dir = path.join(OUT_ROOT, lang);
   fs.mkdirSync(dir, { recursive: true });
+  const isZh = lang !== 'en-US' && !String(lang).toLowerCase().startsWith('en');
 
   const context = await browser.newContext({ baseURL: BASE, viewport: DESKTOP, locale: lang, deviceScaleFactor: 1 });
   await context.addInitScript(([key, value]) => {
@@ -204,11 +244,11 @@ async function captureLanguage(browser, lang) {
   try {
     // 登录页改为分栏布局，整屏截图才能体现左侧品牌区
     await page.goto('/login');
-    await page.getByPlaceholder('请输入用户名').waitFor({ timeout: 30000 });
+    await page.getByPlaceholder(isZh ? '请输入用户名' : 'Enter username').waitFor({ timeout: 30000 });
     await settle(page, 900);
     shots.push(await shot(page, dir, 'login'));
 
-    await login(page);
+    await login(page, lang);
     await waitChart(page);
     shots.push(await shot(page, dir, 'workbench'));
 
@@ -217,21 +257,21 @@ async function captureLanguage(browser, lang) {
     await page.locator('.t-table').first().waitFor({ timeout: 30000 });
     await settle(page, 900);
     // 隐藏次要列，让演示表格收进一屏
-    await hideColumns(page, ['编号', 'Id', '头像', 'Avatar', '邮件', 'Mail', '手机', 'Mobile', '地区', 'Area', '角色组', 'Role Group', '部门', 'Department', '登录次数', 'Login Count', '在线时间', 'Online Time', '最后登录', 'Last Login']);
+    await hideColumns(page, ['编号', 'Id', '头像', 'Avatar', '邮件', 'Mail', '手机', 'Mobile', '地区', 'Area', '角色组', 'Role Group', '部门', 'Department', '登录次数', 'Login Count', '在线时间', 'Online Time', '最后登录', 'Last Login'], lang);
     shots.push(await shot(page, dir, 'list'));
 
     // 表单：字典参数新增弹窗，字段少且覆盖开关、下拉、多行文本
     await page.goto('/Admin/Parameter');
     await page.locator('.t-table').first().waitFor({ timeout: 30000 });
     await settle(page, 700);
-    await page.getByRole('button', { name: '新增' }).first().click();
+    await page.getByRole('button', { name: isZh ? '新增' : 'New' }).first().click();
     const dialog = page.locator('.t-dialog:visible').first();
     await dialog.waitFor({ timeout: 15000 });
     await fillParameterForm(page, dialog, lang);
     await page.mouse.move(0, 0);
     await settle(page, 700);
     shots.push(await shot(page, dir, 'form'));
-    await dialog.getByRole('button', { name: '取消' }).click().catch(() => page.keyboard.press('Escape'));
+    await dialog.getByRole('button', { name: isZh ? '取消' : 'Cancel' }).click().catch(() => page.keyboard.press('Escape'));
     await page.waitForTimeout(400);
 
     await page.goto('/account/profile');
@@ -239,8 +279,16 @@ async function captureLanguage(browser, lang) {
     await settle(page, 900);
     shots.push(await shot(page, dir, 'user-center'));
 
+    // 管理员用户上下文：用户详情页顶部的 UserNav（资料详情 / 关联账号 / 令牌 / OAuth / 日志 / 通知）
+    const meRes = await page.request.get('/Auth/Info');
+    const me = (await meRes.json().catch(() => null))?.data ?? {};
+    await page.goto(`/Admin/User/Detail?Id=${Number(me.id) || 1}`);
+    await page.locator('[data-testid="user-nav"]').waitFor({ timeout: 30000 });
+    await settle(page, 900);
+    shots.push(await shot(page, dir, 'user-nav'));
+
     await enableAi(page);
-    await mockAi(page);
+    await mockAi(page, lang);
     // 站点配置只在布局挂载时拉取，开启 AI 后整页刷新一次
     await page.goto('/home');
     await waitChart(page);
@@ -248,9 +296,9 @@ async function captureLanguage(browser, lang) {
     await waitChart(page);
     await page.locator('.ai-fab').click({ timeout: 20000 });
     await page.locator('.ai-panel').waitFor();
-    await page.locator('.ai-panel-footer textarea').fill('分析当前用户数据');
-    await page.locator('.ai-panel-footer').getByTitle('发送').click();
-    await page.locator('.ai-panel .ai-msg .ai-bubble').last().getByText('用户数据概览').waitFor({ timeout: 15000 });
+    await page.locator('.ai-panel-footer textarea').fill(isZh ? '分析当前用户数据' : 'Analyze the current user data');
+    await page.locator('.ai-panel-footer').getByTitle(isZh ? '发送' : 'Send').click();
+    await page.locator('.ai-panel .ai-msg .ai-bubble').last().getByText(isZh ? '用户数据概览' : 'User overview').waitFor({ timeout: 15000 });
     await settle(page, 800);
     shots.push(await shot(page, dir, 'ai-assistant'));
     await page.locator('.ai-panel-header button').last().click();
@@ -271,7 +319,7 @@ async function captureLanguage(browser, lang) {
     try { window.localStorage.setItem(key, value); } catch { /* ignore */ }
   }, [LANG_KEY, lang]);
   const mobilePage = await mobileContext.newPage();
-  await login(mobilePage);
+  await login(mobilePage, lang);
   await mobilePage.goto('/home');
   await settle(mobilePage, 900);
   shots.push(await shot(mobilePage, dir, 'mobile'));
@@ -283,12 +331,21 @@ async function captureLanguage(browser, lang) {
 (async () => {
   const browser = await chromium.launch();
   const all = [];
+  let restoreContext = null;
+  let restorePage = null;
+  let aiOriginal = null;
   try {
+    restoreContext = await browser.newContext({ baseURL: BASE });
+    restorePage = await restoreContext.newPage();
+    await login(restorePage);
+    aiOriginal = await readAiSwitch(restorePage);
     for (const lang of LANGS) {
       log(`语言：${lang}`);
       all.push(...(await captureLanguage(browser, lang)));
     }
   } finally {
+    if (restorePage && aiOriginal !== null) await restoreAi(restorePage, aiOriginal);
+    if (restoreContext) await restoreContext.close();
     await browser.close();
   }
   const total = all.reduce((sum, s) => sum + s.size, 0);

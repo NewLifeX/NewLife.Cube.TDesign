@@ -12,7 +12,7 @@
 
 The **TDesign skin** for the third-generation Web API front end of Cube (NewLife.Cube), delivered as a standalone NuGet package and repository. Built with **Vue 3 + TDesign + Vite 6**, it renders metadata-driven lists and forms and follows the Cube skin design specification.
 
-**Contents**: [Highlights](#highlights) · [Documentation](#documentation) · [Quick Start](#quick-start) · [Local Development](#local-development) · [Build and Test](#build-and-test) · [Release](#release) · [Related repositories](#related-repositories) · [Ecosystem Map](#ecosystem-map) · [Team](#team) · [License](#license)
+**Contents**: [Highlights](#highlights) · [Screenshots](#screenshots) · [Documentation](#documentation) · [Quick Start](#quick-start) · [Local Development](#local-development) · [Build and Test](#build-and-test) · [Release](#release) · [Related repositories](#related-repositories) · [Ecosystem Map](#ecosystem-map) · [Team](#team) · [License](#license)
 
 ## Highlights
 
@@ -21,7 +21,33 @@ The **TDesign skin** for the third-generation Web API front end of Cube (NewLife
 - Shared npm core: uses `@newlifex/cube` for API, page logic, field mapping and auth; the framework-agnostic core is shared by all Cube skins.
 - Skin switching: Cube auto-discovers referenced skin packages; switch with the `SpaSkin` setting.
 - Feature parity with Cube.Vue / Cube.React: sign-in (captcha, MFA, tenant, OAuth), registration, password recovery, account activation, workbench, account center (profile/security), tree tables, column settings, import/export, developer actions, menu search, multi-tab navigation, theming and UI language.
+- User navigation: one contextual strip switches your own profile / account security / my tenants, and lets system administrators move between a target user's details, linked accounts, tokens, OAuth logs, operation logs and notification records while keeping the target id.
 - Two test layers: Vitest for utility modules, Playwright for sign-in, navigation, entity CRUD, config pages, permissions, account center and list enhancements.
+
+## Screenshots
+
+<p align="center">
+  <a href="Doc/screenshots/en-US/workbench.png"><img src="Doc/screenshots/en-US/workbench.png" width="900" alt="Workbench"></a>
+</p>
+
+<table>
+  <tr>
+    <td align="center"><a href="Doc/screenshots/en-US/login.png"><img src="Doc/screenshots/en-US/login.png" width="420" alt="Sign in"></a><br><sub>Sign in · captcha / OAuth / multi-tenant</sub></td>
+    <td align="center"><a href="Doc/screenshots/en-US/list.png"><img src="Doc/screenshots/en-US/list.png" width="480" alt="List"></a><br><sub>List · search / column settings / chart view</sub></td>
+  </tr>
+  <tr>
+    <td align="center"><a href="Doc/screenshots/en-US/form.png"><img src="Doc/screenshots/en-US/form.png" width="480" alt="Form"></a><br><sub>Form · metadata-driven controls</sub></td>
+    <td align="center"><a href="Doc/screenshots/en-US/user-center.png"><img src="Doc/screenshots/en-US/user-center.png" width="480" alt="Account center"></a><br><sub>Account center · profile, security and user navigation</sub></td>
+  </tr>
+  <tr>
+    <td align="center"><a href="Doc/screenshots/en-US/user-nav.png"><img src="Doc/screenshots/en-US/user-nav.png" width="480" alt="User navigation"></a><br><sub>User navigation · admin context: details / accounts / tokens / OAuth / logs / notifications</sub></td>
+    <td align="center"><a href="Doc/screenshots/en-US/ai-assistant.png"><img src="Doc/screenshots/en-US/ai-assistant.png" width="480" alt="AI assistant"></a><br><sub>AI assistant · streaming chat and form filling</sub></td>
+  </tr>
+  <tr>
+    <td align="center"><a href="Doc/screenshots/en-US/dark.png"><img src="Doc/screenshots/en-US/dark.png" width="480" alt="Dark theme"></a><br><sub>Dark theme</sub></td>
+    <td align="center"><a href="Doc/screenshots/en-US/mobile.png"><img src="Doc/screenshots/en-US/mobile.png" width="220" alt="Mobile"></a><br><sub>Mobile layout</sub></td>
+  </tr>
+</table>
 
 ## Documentation
 
