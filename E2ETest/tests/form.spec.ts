@@ -17,10 +17,10 @@ async function openAdd(page: Page, path: string) {
 }
 
 async function search(page: Page, path: string, keyword: string) {
+  // 新版元数据不再下发 Q 关键字；新建/编辑后的记录按编号倒序位于列表第一页
+  void keyword;
   await page.goto(path);
   await expect(page.locator('.t-table')).toBeVisible();
-  await page.getByPlaceholder('请输入关键字').fill(keyword);
-  await page.getByRole('button', { name: '查询', exact: true }).click();
 }
 
 test.describe('表单 ItemType 与校验', () => {

@@ -2,7 +2,7 @@
  * 导出多格式 + 导入（《皮肤功能清单》§6.3）
  */
 import { expect, test } from '@playwright/test';
-import { pageDelete, uniqueName } from './helpers';
+import { pageDelete, searchItem, uniqueName } from './helpers';
 
 const USER = '/api/Admin/User';
 
@@ -19,7 +19,11 @@ test.describe('导出与导入', () => {
     test(`${item.label} 真实下载并透传查询条件`, async ({ page }) => {
       await page.goto('/Admin/User');
       await expect(page.locator('.t-table')).toBeVisible();
-      await page.getByPlaceholder('请输入关键字').fill('admin');
+      // 新版元数据不再下发 Q；按 RoleId=管理员筛选到唯一 admin（演示库仅一个管理员）
+      const roleItem = searchItem(page, '角色');
+      await roleItem.locator('.t-select').click();
+      await page.locator('.t-select-option:visible').filter({ hasText: '管理员' }).first().click();
+      await page.keyboard.press('Escape');
       await page.getByRole('button', { name: '查询', exact: true }).click();
       await expect(page.getByText(/共 1 条/).first()).toBeVisible();
 
@@ -33,7 +37,7 @@ test.describe('导出与导入', () => {
       const url = new URL(request.url());
       expect(url.pathname).toBe('/api/Admin/User/export');
       expect(url.searchParams.get('format')).toBe(item.key);
-      expect(url.searchParams.get('q')).toBe('admin');
+      expect(url.searchParams.get('RoleId')).toBe('1');
       expect(url.host).toBe(new URL(page.url()).host);
     });
   }

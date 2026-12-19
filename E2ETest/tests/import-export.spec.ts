@@ -1,5 +1,6 @@
 import { expect, test } from '@playwright/test';
 import { buildZip } from './zip';
+import { searchItem } from './helpers';
 
 /**
  * 《皮肤功能清单》§6 要求：Zip 导出下载 + Zip（内含 Csv）导入落库。
@@ -11,8 +12,11 @@ test.describe('导入导出（Zip）', () => {
   test('导出 Zip 触发 zip 下载且导出地址为同源单斜杠', async ({ page }) => {
     await page.goto(LIST_PATH);
     await expect(page.locator('.t-table')).toBeVisible();
-    // 先设置查询条件，验证导出基于当前查询而非整表
-    await page.getByPlaceholder('请输入关键字').fill('admin');
+    // 先设置查询条件，验证导出基于当前查询而非整表；新版元数据不再下发 Q，改用 RoleId=管理员
+    const roleItem = searchItem(page, '角色');
+    await roleItem.locator('.t-select').click();
+    await page.locator('.t-select-option:visible').filter({ hasText: '管理员' }).first().click();
+    await page.keyboard.press('Escape');
     await page.getByRole('button', { name: '查询', exact: true }).click();
     await page.waitForTimeout(600);
 
@@ -29,7 +33,7 @@ test.describe('导入导出（Zip）', () => {
     const url = new URL(req.url());
     expect(url.host).toBe(new URL(page.url()).host);
     expect(url.pathname.startsWith('//')).toBeFalsy();
-    expect(req.url()).toContain(encodeURIComponent('admin'));
+    expect(url.searchParams.get('RoleId')).toBe('1');
   });
 
   test('导入 Zip（内含 Csv）新增用户并落库', async ({ page }) => {

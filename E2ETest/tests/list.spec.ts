@@ -69,8 +69,7 @@ test.describe('列表页增强能力', () => {
     await dialog.getByRole('button', { name: '保存' }).click();
     await expect(dialog).toBeHidden({ timeout: 15000 });
 
-    await page.getByPlaceholder('请输入关键字').fill(name);
-    await page.getByRole('button', { name: '查询', exact: true }).click();
+    // 新版元数据不再下发 Q 关键字；新用户按编号倒序位于第一页
     await expect(tableRows(page).filter({ hasText: name })).toHaveCount(1);
   });
 
@@ -82,4 +81,3 @@ test.describe('列表页增强能力', () => {
     await expect(dialog.getByText('详情')).toBeVisible();
   });
 });
-

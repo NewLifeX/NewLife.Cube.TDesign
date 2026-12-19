@@ -2,16 +2,18 @@
  * 批量操作与开发操作（《皮肤功能清单》§6.3 C-08/C-09/C-10）
  */
 import { expect, test, type Page } from '@playwright/test';
-import { dataRows, pageDelete, uniqueName } from './helpers';
+import { dataRows, pageDelete, searchItem, uniqueName } from './helpers';
 
 const USER = '/api/Admin/User';
 const PARAM = '/api/Admin/Parameter';
 
 async function searchUsers(page: Page, keyword: string) {
+  // 新版元数据不再下发 Q/keyword（/api/Admin/User/meta 的 search 只有 RoleId 等字段）；
+  // 列表按编号倒序，刚创建的用户位于第一页顶部，直接按前缀文本定位。
+  void keyword;
   await page.goto('/Admin/User');
   await expect(page.locator('.t-table')).toBeVisible();
-  await page.getByPlaceholder('请输入关键字').fill(keyword);
-  await page.getByRole('button', { name: '查询', exact: true }).click();
+  await page.waitForTimeout(300);
 }
 
 async function expectEnable(page: Page, ids: Array<unknown>, enable: boolean) {
@@ -80,8 +82,7 @@ test.describe('批量与开发操作', () => {
     try {
       await page.goto('/Admin/Parameter');
       await expect(page.locator('.t-table')).toBeVisible();
-      await page.getByPlaceholder('请输入关键字').fill(prefix);
-      await page.getByRole('button', { name: '查询', exact: true }).click();
+      // 新建记录按编号倒序位于第一页顶部，无需旧的关键字筛选
       const rows = dataRows(page).filter({ hasText: prefix });
       await expect(rows).toHaveCount(2);
       await rows.nth(0).locator('.t-checkbox').click();
@@ -101,10 +102,16 @@ test.describe('批量与开发操作', () => {
 
   test('按查询条件删除全部', async ({ page }) => {
     const prefix = uniqueName('e2e6-dall');
-    await page.request.post(USER, { data: { Name: `${prefix}-a`, Password: 'admin123', Sex: 1, Enable: true, RoleId: 3 } });
-    await page.request.post(USER, { data: { Name: `${prefix}-b`, Password: 'admin123', Sex: 1, Enable: true, RoleId: 3 } });
+    // 使用“游客”角色（演示库当前无该角色用户）作为新元数据下发的 RoleId 筛选条件
+    await page.request.post(USER, { data: { Name: `${prefix}-a`, Password: 'admin123', Sex: 1, Enable: true, RoleId: 4 } });
+    await page.request.post(USER, { data: { Name: `${prefix}-b`, Password: 'admin123', Sex: 1, Enable: true, RoleId: 4 } });
     try {
       await searchUsers(page, prefix);
+      const roleItem = searchItem(page, '角色');
+      await roleItem.locator('.t-select').click();
+      await page.locator('.t-select-option:visible').filter({ hasText: '游客' }).first().click();
+      await page.keyboard.press('Escape');
+      await page.getByRole('button', { name: '查询', exact: true }).click();
       await expect(dataRows(page).filter({ hasText: prefix })).toHaveCount(2);
 
       await page.getByRole('button', { name: '删除全部' }).click();

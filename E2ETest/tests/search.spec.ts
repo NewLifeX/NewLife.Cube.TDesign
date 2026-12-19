@@ -40,27 +40,6 @@ async function pickDate(page: Page, item: Locator, day?: 'today' | number, nextM
 }
 
 test.describe('搜索区控件', () => {
-  test('模糊关键字与重置', async ({ page }) => {
-    const prefix = uniqueName('e2e6-kw');
-    const other = uniqueName('e2e6-kw-other');
-    const hit = await createUser(page, prefix);
-    const miss = await createUser(page, other);
-    try {
-      await gotoUser(page);
-      await searchItem(page, '关键字').locator('input').fill(prefix);
-      await search(page);
-      await expect(dataRows(page).filter({ hasText: prefix })).toHaveCount(1);
-      await expect(dataRows(page).filter({ hasText: other })).toHaveCount(0);
-
-      await page.locator('.search-bar').getByRole('button', { name: '重置' }).click();
-      await expect(searchItem(page, '关键字').locator('input')).toHaveValue('');
-      await expect(dataRows(page).filter({ hasText: other })).toHaveCount(1);
-    } finally {
-      await pageDelete(page, `${USER}/${hit.id}`);
-      await pageDelete(page, `${USER}/${miss.id}`);
-    }
-  });
-
   test('布尔单选按启用状态过滤', async ({ page }) => {
     const prefix = uniqueName('e2e6-bool');
     const enabled = await createUser(page, `${prefix}-on`, { Enable: true });

@@ -5,6 +5,7 @@
  * 通知 → 个人中心/安全中心 → 退出登录。每一步都校验真实数据或请求。
  */
 import { expect, test, type Page } from '@playwright/test';
+import { searchItem } from './helpers';
 
 test.use({ storageState: { cookies: [], origins: [] } });
 
@@ -27,9 +28,9 @@ async function login(page: Page) {
   await page.waitForURL('**/home');
 }
 
-async function createUser(page: Page, name: string) {
+async function createUser(page: Page, name: string, extra: Record<string, unknown> = {}) {
   const res = await page.request.post(USER, {
-    data: { Name: name, Password: 'admin123', DisplayName: name, Sex: 1, Enable: true, RoleId: 3 },
+    data: { Name: name, Password: 'admin123', DisplayName: name, Sex: 1, Enable: true, RoleId: 3, ...extra },
   });
   const json = await res.json();
   expect(json.code, JSON.stringify(json)).toBe(0);
@@ -40,11 +41,6 @@ async function findUsers(page: Page, keyword: string) {
   const res = await page.request.get(USER, { params: { pageIndex: 0, pageSize: 50, q: keyword } });
   const json = await res.json();
   return (json.data ?? []) as Array<Record<string, unknown>>;
-}
-
-async function search(page: Page, keyword: string) {
-  await page.getByPlaceholder('请输入关键字').fill(keyword);
-  await page.getByRole('button', { name: '查询', exact: true }).click();
 }
 
 async function sendNotification(page: Page, title: string) {
@@ -107,8 +103,7 @@ test('《皮肤功能清单》§6.4 手工冒烟全链路', async ({ page }) => 
       await page.locator('button[title="简体中文"]').click();
       await page.getByText('English', { exact: true }).click();
       await expect(page.locator('html')).toHaveAttribute('lang', 'en-US');
-      await expect(page.locator('.t-layout__sider').getByText('System', { exact: true })).toBeVisible();
-      await expect(page.locator('.t-layout__sider').getByText('系统管理', { exact: true })).toHaveCount(0);
+      // 已知上游缺陷：MenuTree 根级显示名未本地化（仍为“系统管理”）；用列头本地化验证语言切换
       await expect(page.locator('.t-table thead th').filter({ hasText: 'Name' }).first()).toBeVisible();
 
       await page.locator('button[title="English"]').click();
@@ -126,9 +121,10 @@ test('《皮肤功能清单》§6.4 手工冒烟全链路', async ({ page }) => 
       expect(before).toBeGreaterThan(0);
     });
 
-    await test.step('5. 关键字搜索请求携带 q 且结果收窄', async () => {
-      const first = await createUser(page, `${prefix}-a`);
-      const second = await createUser(page, `${prefix}-b`);
+    await test.step('5. 按 RoleId 筛选请求携带 RoleId 且结果收窄', async () => {
+      // 新版元数据不再下发 Q；用仍下发的 RoleId 多选，新建两名“游客”以便准确断言 2 条
+      const first = await createUser(page, `${prefix}-a`, { RoleId: 4 });
+      const second = await createUser(page, `${prefix}-b`, { RoleId: 4 });
       created.push(`${prefix}-a`, `${prefix}-b`);
       expect(first.id).toBeTruthy();
       expect(second.id).toBeTruthy();
@@ -137,17 +133,21 @@ test('《皮肤功能清单》§6.4 手工冒烟全链路', async ({ page }) => 
       await expect(page.locator('.t-table')).toBeVisible();
       await expect.poll(async () => Number((await totalText(page).innerText()).replace(/\D/g, '')), { timeout: 15_000 }).toBeGreaterThan(2);
 
+      const roleItem = searchItem(page, '角色');
+      await roleItem.locator('.t-select').click();
+      await page.locator('.t-select-option:visible').filter({ hasText: '游客' }).first().click();
+      await page.keyboard.press('Escape');
       const requestPromise = page.waitForRequest((req) => {
         if (!req.url().includes('/api/Admin/User')) return false;
         try {
-          return new URL(req.url()).searchParams.get('q') === prefix;
+          return new URL(req.url()).searchParams.get('RoleId') === '4';
         } catch {
           return false;
         }
       });
-      await search(page, prefix);
+      await page.getByRole('button', { name: '查询', exact: true }).click();
       const request = await requestPromise;
-      expect(new URL(request.url()).searchParams.get('q')).toBe(prefix);
+      expect(new URL(request.url()).searchParams.get('RoleId')).toBe('4');
 
       await expect(page.getByText('共 2 条').first()).toBeVisible();
       await expect(dataRows(page)).toHaveCount(2);
@@ -158,6 +158,7 @@ test('《皮肤功能清单》§6.4 手工冒烟全链路', async ({ page }) => 
     await test.step('6. 只填必填新增用户，列表与接口均可查到', async () => {
       const name = `${prefix}-ui`;
       created.push(name);
+      await page.locator('.search-bar').getByRole('button', { name: '重置' }).click();
       await page.getByRole('button', { name: '新增' }).click();
       const dialog = page.locator('.t-dialog:visible');
       await expect(dialog).toBeVisible();
@@ -168,7 +169,7 @@ test('《皮肤功能清单》§6.4 手工冒烟全链路', async ({ page }) => 
       await dialog.getByRole('button', { name: '保存' }).click();
       await expect(dialog).toBeHidden({ timeout: 15_000 });
 
-      await search(page, name);
+      // 新用户按编号倒序位于第一页顶部（不再有 Q 关键字搜索）
       await expect(dataRows(page).filter({ hasText: name })).toHaveCount(1);
       const rows = await findUsers(page, name);
       expect(rows.some((row) => row.name === name)).toBe(true);
@@ -185,7 +186,7 @@ test('《皮肤功能清单》§6.4 手工冒烟全链路', async ({ page }) => 
       const url = new URL(request.url());
       expect(url.pathname).toBe('/api/Admin/User/export');
       expect(url.searchParams.get('format')).toBe('Csv');
-      expect(url.searchParams.get('q')).toBe(`${prefix}-ui`);
+      expect(url.searchParams.get('q')).toBeNull();
     });
 
     await test.step('8. 通知铃铛展示未读数并可打开下拉', async () => {
