@@ -94,6 +94,7 @@ test.describe('导航、菜单搜索与多标签', () => {
     await expect(page.getByText('个人资料').first()).toBeVisible();
 
     await page.goto('/account/security');
-    await expect(page.getByText('账号安全')).toBeVisible();
+    // 页面顶部 UserNav 也含“账号安全”，取首个可见标题
+    await expect(page.getByText('账号安全').first()).toBeVisible();
   });
 });
