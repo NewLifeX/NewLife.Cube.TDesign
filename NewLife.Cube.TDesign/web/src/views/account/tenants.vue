@@ -6,6 +6,7 @@
 -->
 <template>
   <div class="tenants-page">
+    <UserNav />
     <t-card :title="$t('我的租户')" class="tenants-card">
       <template #actions>
         <t-space>
@@ -112,6 +113,7 @@ import { useRouter } from 'vue-router';
 import { MessagePlugin } from 'tdesign-vue-next';
 import { fetchMyTenants, switchTenant, tenantSwitching } from '@/api/tenants';
 import { useUserStore } from '@/stores/user';
+import UserNav from '@/components/UserNav.vue';
 import {
   canSwitchTenant,
   disabledReasons,

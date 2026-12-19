@@ -146,6 +146,26 @@ const routes: RouteRecordRaw[] = [
         meta: { title: '通知发送' },
       },
       {
+        // 用户详情（系统管理员查看指定用户）：`/Detail?Id=` 与 `/Detail/:id` 两种深链都支持
+        path: 'Admin/User/Detail',
+        name: 'AdminUserDetail',
+        component: () => import('@/views/admin/user-detail.vue'),
+        meta: { title: '用户详情' },
+      },
+      {
+        path: 'Admin/User/Detail/:id',
+        name: 'AdminUserDetailById',
+        component: () => import('@/views/admin/user-detail.vue'),
+        meta: { title: '用户详情' },
+      },
+      {
+        // 编辑入口仍激活“资料详情”导航项；当前皮肤以只读详情承接，避免落到无 /meta 的降级页
+        path: 'Admin/User/Edit',
+        name: 'AdminUserEdit',
+        component: () => import('@/views/admin/user-detail.vue'),
+        meta: { title: '用户详情' },
+      },
+      {
         path: ':type+',
         name: 'DynamicPage',
         component: () => import('@/views/dynamic/DynamicPage.vue'),

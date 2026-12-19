@@ -99,7 +99,11 @@ export function isEmptySearchValue(value: unknown): boolean {
  * @returns 实际参与渲染与查询的字段
  */
 export function visibleSearchFields(fields: DataField[]): DataField[] {
-  return (fields ?? []).filter((field) => !isKeywordField(field) && !isBareNumericSearchField(field));
+  // itemType=user 的关联字段按远程用户选择渲染（大基数），不能当“裸数值列”隐藏，
+  // 否则 /Admin/UserConnect?userId= 等用户上下文过滤在界面上没有入口。
+  return (fields ?? []).filter(
+    (field) => !isKeywordField(field) && (isUserField(field) || !isBareNumericSearchField(field)),
+  );
 }
 
 /**

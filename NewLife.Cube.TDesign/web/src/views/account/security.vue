@@ -1,5 +1,6 @@
 <template>
   <div class="security-page">
+    <UserNav />
     <t-loading :loading="loading" size="small" style="width: 100%">
       <div class="security-stack">
         <t-card :title="$t('账号安全')">
@@ -120,6 +121,7 @@ import { useRouter } from 'vue-router';
 import { MessagePlugin } from 'tdesign-vue-next';
 import type { BindsResult, LoginConfig, UserInfo } from '@newlifex/cube';
 import { api } from '@/api';
+import UserNav from '@/components/UserNav.vue';
 import { validatePassword, validatePasswordConfirm } from '@/utils/password';
 
 const router = useRouter();

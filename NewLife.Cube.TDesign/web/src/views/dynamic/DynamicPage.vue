@@ -1,5 +1,6 @@
 <template>
   <div class="dynamic-page">
+    <UserNav />
     <!-- 首次加载骨架 -->
     <t-skeleton v-if="initializing" class="page-skeleton" theme="text" :row-col="skeletonRows" />
 
@@ -386,10 +387,12 @@ import ColumnSetting from '@/components/ColumnSetting.vue';
 import FieldInput from '@/components/FieldInput.vue';
 import SearchBar from '@/components/SearchBar.vue';
 import StatusPage from '@/components/StatusPage.vue';
+import UserNav from '@/components/UserNav.vue';
 import { registerAiFillTarget } from '@/utils/aiFormBridge';
 import { resetAiPageContext, setAiPageContext } from '@/utils/aiContext';
 import { renderAiMarkdown } from '@/utils/aiMarkdown';
 import { auditColumnKind, isAuditLogPage } from '@/utils/audit';
+import { applyUserContextSearch, buildUserContextSearch, isUserContextAllowed } from '@/utils/userNav';
 import { chartListHasMap, chartPlaceholder, ensureChinaMap, hasChartData, prepareChartOption } from '@/utils/chart';
 import { buildColumnRangeCss, resolveColumnWidthConfig } from '@/utils/columnWidth';
 import {
@@ -995,6 +998,8 @@ async function loadMeta() {
 
     await logic.loadFields(path);
     if (requestId !== metaRequestId || !isRouteScopeCurrent(scope)) return;
+    // 用户上下文关联列表：把 URL 的 userId / channel 带入初始搜索条件（刷新后也保持过滤）
+    applyUserContextQuery();
     installColumnPrefs();
     await loadChartData(requestId);
     if (requestId !== metaRequestId || !isRouteScopeCurrent(scope)) return;
@@ -1877,6 +1882,20 @@ function toolbarButtonTheme(item: ToolbarItem): 'default' | 'primary' | 'danger'
   return 'default';
 }
 
+/** 用户上下文关联列表：把 URL 的 userId / channel 写入搜索条件，刷新后仍保持过滤。 */
+function applyUserContextQuery() {
+  if (
+    !isUserContextAllowed({
+      query: route.query as Record<string, unknown>,
+      currentUserId: Number(userStore.userInfo?.id) || 0,
+      isSystemAdmin: userStore.userInfo?.isSystemAdmin === true,
+    })
+  ) {
+    return;
+  }
+  applyUserContextSearch(typePath.value, route.query as Record<string, unknown>, searchFields.value, searchForm);
+}
+
 /** 只需搜索条件：排序不参与“是否有条件”的判断，避免仅排序就允许删除全部 */
 function currentQuery(): Record<string, unknown> {
   return buildSearchParams(conditionSearchFields.value, searchForm);
@@ -2150,6 +2169,20 @@ function syncRequestScope() {
   const path = typePath.value;
   setPageRequestScope(path, { tenantId: isTenantUserScopePath(path) ? tenantId.value : undefined });
 }
+
+// 同一用户关联列表仅切换 ?userId / channel 时（例如目标用户从 A 改到 B），重新应用过滤并刷新
+watch(
+  [
+    () => typePath.value,
+    () => JSON.stringify(buildUserContextSearch(typePath.value, route.query as Record<string, unknown>)),
+  ],
+  ([path, nextKey], [oldPath, prevKey]) => {
+    if (path !== oldPath || nextKey === prevKey || !state.searchFields.length) return;
+    applyUserContextQuery();
+    pagination.current = 1;
+    void loadData();
+  },
+);
 
 // ── 生命周期 ──
 watch(

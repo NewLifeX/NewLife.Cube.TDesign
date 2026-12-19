@@ -1,5 +1,6 @@
 <template>
   <div class="profile-page">
+    <UserNav />
     <t-loading :loading="loading" size="small" style="width: 100%">
       <t-card :title="$t('个人资料')" class="profile-card">
         <template #actions>
@@ -88,6 +89,7 @@ import { MessagePlugin } from 'tdesign-vue-next';
 import type { UserInfo } from '@newlifex/cube';
 import { api } from '@/api';
 import { useUserStore } from '@/stores/user';
+import UserNav from '@/components/UserNav.vue';
 import TenantSummary from '@/components/TenantSummary.vue';
 
 const router = useRouter();
