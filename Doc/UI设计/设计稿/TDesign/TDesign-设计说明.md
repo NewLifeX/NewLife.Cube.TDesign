@@ -1,12 +1,14 @@
 # TDesign 皮肤设计说明
 
-> 版本：v1.0 | 日期：2026-12-04
-> 设计稿：[TDesign-设计稿.html](TDesign-设计稿.html)（单文件，九屏，可离线双击预览）
+> 版本：v2.0 | 日期：2026-12-20
+> 设计稿：[TDesign-设计稿.html](TDesign-设计稿.html)（单文件，十屏，可离线双击预览）
 > 仓库文档：[功能清单](../../../功能清单.md) · [架构设计](../../../架构设计.md) · [需求文档](../../../需求文档.md)
 > 依据（共享仓库，非本仓库相对路径）：《皮肤功能清单 v2.1》60 条编号、《皮肤完成度对比报告》TDesign 现状（60.8%，35 条 ⚠️）、《通知接口》《核心接口架构》《WebAPI 接口规范》。
 
 
 > **版本更新（2026-12-04）**：仓库已升级 tdesign-vue-next **1.21.0**、tdesign-icons-vue-next **0.4.12**、vue **3.5.47**、vue-router **5.6.1**、pinia **4.1.0**、vite **8.4.1**、vue-tsc **3.3.14**、TypeScript **5.9.3**、echarts **6.1.0**、vitest **5.1.2**；设计稿 CDN 已同步为 TDesign 1.21.0。业务源码零改动，pnpm build 与 104 个单测通过。
+>
+> **版本更新（2026-12-20）**：v2.0 设计稿优化。新增第十屏“用户导航（UserNav）”：本人账户（资料 / 账号安全 / 我的租户）与系统管理员查看用户（资料详情 / 关联账号 / 令牌 / OAuth 日志 / 操作日志 / 通知记录）两类上下文、手机 390px 横向滚动渐隐，以及加载、目标不存在、无权限、无目标、长用户名、键盘焦点六个状态；账户屏顶部加入真实位置的 UserNav，原页头“个人资料 / 安全设置”分段切换由 UserNav 取代；全站交互补 `:focus-visible` 主色描边。设计稿取消 TDesign/ECharts CDN 外链，改为全内联样式 + 内联 SVG 图表，实现真正单文件离线（控制台 0 错误、无页面级横向溢出，1440 / 390 宽度已检查）。
 
 ## 1. 概述与定位
 
@@ -80,11 +82,11 @@ TDesign 皮肤是魔方第三代 SPA 皮肤之一，基于 `@newlifex/cube 0.2.0
 | 项 | 仓库现状 / 设计稿 | 说明 |
 |----|-------------------|------|
 | Vue | 3.5.x（仓库 `web/package.json`） | 组合式 API + `<script setup>` |
-| TDesign Vue Next | **1.12.0**（仓库锁定） | 设计稿 CDN 同版本：`tdesign-vue-next@1.12.0/dist/tdesign.min.css` |
+| TDesign Vue Next | **1.21.0**（仓库锁定） | v2.0 起设计稿不再引用 CDN，组件外观由内联 CSS 复刻，与仓库版本解耦 |
 | TDesign 最新版 | **1.21.0**（`npm view` 实测） | 升级需单独评估；设计稿只用两版共有的类名与结构 |
 | 图标 | `tdesign-icons-vue-next` | 设计稿顶栏/侧栏用内联 SVG 复刻同名图标语义 |
 | 状态管理 | Pinia | `stores/app.ts`（主题/折叠/站点）、`stores/user.ts`（用户/菜单/权限） |
-| 图表 | 仓库 ECharts **5.6**；设计稿 CDN **6.1.0** | 图表只用到折线/柱状/双轴，5.6 与 6.1 均支持；落地不因设计稿改依赖 |
+| 图表 | 仓库 ECharts **6.1.0**（package.json） | 设计稿 v2.0 不加载外部脚本：无 `window.echarts` 时用内联 SVG 画同一份 option 数据，随主题重绘；落地仍用仓库 ECharts |
 | 共享包 | `@newlifex/cube 0.2.0` | `PageLogic`/`AuthLogic`/`createCubeApi`/`createTab` 等 |
 | 构建 | Vite 6 + TypeScript | 设计稿为静态 HTML，不参与构建 |
 
@@ -92,7 +94,7 @@ TDesign 皮肤是魔方第三代 SPA 皮肤之一，基于 `@newlifex/cube 0.2.0
 
 ## 3. 设计令牌
 
-设计稿在 `:root` 定义令牌并逐项注释；同时写入 TDesign 语义变量（`--td-*`）供 CDN 组件读取。暗色由 `html[data-theme=dark]` 与 `html[theme-mode=dark]` **双选择器**生效（仓库 `utils/theme.ts` 使用后者）。
+设计稿在 `:root` 定义令牌并逐项注释；同时写入 TDesign 语义变量（`--td-*`）供组件读取。暗色由 `html[data-theme=dark]` 与 `html[theme-mode=dark]` **双选择器**生效（仓库 `utils/theme.ts` 使用后者）。v2.0 起所有组件样式内联，不加载外部 CDN。
 
 | 类别 | 令牌 | 取值 | 用途 |
 |------|------|------|------|
@@ -122,7 +124,7 @@ TDesign 皮肤是魔方第三代 SPA 皮肤之一，基于 `@newlifex/cube 0.2.0
 
 **只允许 3 / 6 两档圆角**，卡片阴影为 `none`，靠 1px 边框分层；这是本皮肤与“堆默认组件”的主要区别（J-05）。
 
-## 4. 九屏说明
+## 4. 十屏说明
 
 | 屏 | 锚点 | 覆盖编号 | 关键内容 |
 |----|------|----------|----------|
@@ -132,7 +134,8 @@ TDesign 皮肤是魔方第三代 SPA 皮肤之一，基于 `@newlifex/cube 0.2.0
 | 表单与详情 | `#screen-form` | D-01…D-06、J-02、J-04 | 分组两列栅格、全 ItemType、`-2` fieldErrors、只读系统信息、附件、富文本/Markdown/Json、固定操作条、已保存 toast、未保存确认、详情描述、审计轨迹、单对象配置页 |
 | 工作台 | `#screen-workbench` | E-01…E-03、I-01 | KPI、监控曲线、快捷入口、个人/系统信息、布局编辑（拖动/隐藏/保存/重置）、AI 诊断 SSE、AI 助手对话 + 工具卡 + Mermaid + 表单桥接 |
 | 通知 | `#screen-notify` | F-01…F-04、J-02、J-03 | 铃铛下拉、SSE 状态、消息中心（分类/筛选/处理/删除）、通知偏好矩阵、详情处理、移动端设备、管理端发送入口 |
-| 个人中心与安全 | `#screen-account` | G-01…G-03、J-02 | 资料卡、资料编辑（主键只读）、改密与强度、邮箱/手机换绑、第三方绑定、MFA 开启/关闭、注销账号双重确认 |
+| 个人中心与安全 | `#screen-account` | G-01…G-03、J-02 | 资料卡、资料编辑（主键只读）、改密与强度、邮箱/手机换绑、第三方绑定、MFA 开启/关闭、注销账号双重确认；页头顶部新增 UserNav（v2.0） |
+| 用户导航（v2.0） | `#screen-usernav` | G-04、H-08、J-02、J-05 | 本人账户 / 管理员查看用户两类上下文、手机 390 横向溢出渐隐、加载 / 目标不存在 / 无权限 / 无目标 / 长用户名 / 键盘焦点六态、规格与验收 |
 | 系统管理 | `#screen-admin` | H-01…H-07、J-02 | 角色权限树（6 权限位/半选/保存）、用户角色分配、设置中心 5+4、文件管理全套、无 `/meta` 降级页、H-06 入口网格 |
 | 状态页 | `#screen-status` | B-08、J-02、J-03 | 401/403/404/429/500、首次加载骨架、错误分流表、危险确认约定 |
 
@@ -146,6 +149,52 @@ TDesign 皮肤是魔方第三代 SPA 皮肤之一，基于 `@newlifex/cube 0.2.0
 6. **文件管理（H-05）**：路径导航 + 文件表 + 全套操作 + 上传区 + 存储分布，不再用通用文件实体兜底。
 7. **无 meta 降级（H-07）**：接口型控制器显示“页面暂不支持（缺少元数据）”+ 现有端点 + 返回/ Swagger / 复制地址，不白屏。
 8. **删除全部 / 批量反馈（C-08/C-10）**：条件摘要 + 输入确认词 + 按钮禁用；批量结果区分全成功、部分失败、权限失败。
+
+### 4.2 用户导航（UserNav，v2.0 新增，屏 10）
+
+**两类上下文，共用一个组件。** 入口位置固定：多标签栏下方、页头与主内容上方，作为页面内容的第一块（与多标签栏 12px，与页头 12px）；顶栏用户下拉仍是全局入口。普通列表、工作台等无关页面不显示。
+
+| 上下文 | 何时出现 | 导航项（本皮肤实际路径） | 目标编号 |
+| --- | --- | --- | --- |
+| 本人账户 `account` | 路由为 `/account/profile`、`/account/security`、`/account/tenants` | 资料 `/account/profile`；账号安全 `/account/security`；我的租户 `/account/tenants`（仅 `enableTenant === true`；已在租户页时保持可见，避免开关短暂为 false 时导航项消失） | 不需要编号；不发目标摘要请求 |
+| 管理员查看用户 `user` | `isSystemAdmin === true` 且路径为 `/Admin/User/Detail`（兼容 `/Detail/:id`）、`/Admin/User/Edit`、`/Admin/UserConnect`、`/Admin/UserToken`、`/Admin/OAuthLog`、`/Admin/Log`、`/Admin/NotificationRecord`，并能解析出正整数目标 | 资料详情、关联账号、令牌、OAuth 日志、操作日志、通知记录 | 路由参数 `id` → `userId` → `Id` / `id`（仅 Detail / Edit）；关联列表上普通记录的 id 不当作目标 |
+
+**链接与激活**（保持本皮肤 vue-router 的既有路径格式，全部用 `RouterLink` 站内跳转，不整页刷新）：
+
+- 资料详情：`/Admin/User/Detail?Id={id}`（如将来已有 `/Detail/:id` 用户详情页，保留该地址兼容）；`/Admin/User/Edit` 也激活“资料详情”。
+- 关联账号：`/Admin/UserConnect?userId={id}`；令牌：`/Admin/UserToken?userId={id}`；OAuth 日志：`/Admin/OAuthLog?userId={id}`；操作日志：`/Admin/Log?userId={id}`；通知记录：`/Admin/NotificationRecord?userId={id}&channel=InApp`。
+- 激活项按路径判定；**Edit 激活资料**；仅带与目标相关的查询参数（`userId` / `Id` / 固定的 `channel=InApp`），不照搬当前页面的筛选与分页。
+
+**权限边界**：
+
+- 仅 `isSystemAdmin === true` 才展示他人用户上下文；缺该字段按无权限。非系统管理员即使在 URL 里手工加 `?userId=`，也不显示导航、不解析他人目标、不发目标摘要请求、不生成指向他人的链接。
+- 只有能解析出正整数目标时才显示管理员上下文；0、负数、小数、十六进制、带其他字符、数组中的非首项都不算。无目标（例如 `/Admin/UserConnect` 直接打开）不显示。
+- 为显示目标姓名而发起的摘要请求是可选增强：失败或无权时回退“用户 #id”，不阻塞导航、不显示邮箱等敏感字段、不写 localStorage。
+
+**尺寸与布局**：本人账户条高 44px（`--brand-light` 图标 32×32）；管理员条高 50px（返回 32×32 + 头像 36×36 + 编号胶囊 22px）；导航项最小高 40px（满足触控）、桌面单行，`gap: 2px`、水平内边距 11px；上下文右侧 12px + 1px `--border-light` 分隔线，条内 gap 10px。≤760px 时管理员上下文独占第一行、导航项换第二行并横向滚动；本人账户隐藏“账号中心”标签只留三项。RTL 使用逻辑方向。
+
+**状态**：加载时先显示“用户 #id”，条高固定 50px，摘要返回只替换文字；目标不存在 / 摘要无权读取都回退“用户 #id”（可带“资料不可用”），不显示敏感字段；非管理员或无目标时**整条不渲染**；长用户名单行省略（姓名 max-width 220px，窄屏受 flex 约束），`title` 保留全文，编号和激活项不被挤掉。
+
+**横向溢出**：导航项 `flex: none` + `white-space: nowrap`，滚动容器 `overflow-x: auto`、隐藏滚动条、`scroll-snap-type: x proximity`；右侧 28px 由透明到 `--bg-container` 的渐隐提示，滚到尽头消失；页面本身不产生横向滚动。
+
+**可访问性与主题令牌**：`nav aria-label`、列表 `role="list"` / 项 `role="listitem"`、当前项 `aria-current="page"`、图标 `aria-hidden`、返回按钮独立 `aria-label`；Tab 顺序与视觉一致、Enter 打开、`:focus-visible` 2px 主色描边（offset 1px）；触控目标 ≥40px。颜色只用 `--text-1/2/3`、`--bg-container`、`--bg-hover`、`--border-light`、`--brand`、`--brand-light`、`--radius`、`--radius-sm`、`--radius-pill`，暗色由 `html[data-theme=dark]` 自动覆盖，不写死颜色。
+
+**保留 / 改进 / 新增（v2.0）**
+
+| 类别 | 内容 |
+| --- | --- |
+| 保留 | 原九屏的资料卡、资料编辑（主键只读）、改密 / 绑定 / MFA / 注销安全区、`--brand #0052D9` 与 3 / 6 两档圆角的 TDesign 视觉语言；所有原有功能编号 |
+| 改进 | 账户屏页头去掉重复的“个人资料 / 安全设置”分段切换，统一由 UserNav 承担；全站交互补 `:focus-visible` 主色描边（原依赖浏览器默认）；入口收敛为 44px 单行条，明确当前项与 40px 触控高度；导航条只用令牌，暗色自动跟随；设计稿移除 CDN，离线可打开、图表以内联 SVG 还原 |
+| 新增 | 屏 10（两类上下文 + 手机溢出 + 6 个状态）；账户屏顶部真实位置的 UserNav；目标编号解析与权限边界规格、摘要失败回落、长文本省略、渐隐滚动提示、`aria-current` / `role` 约定 |
+
+**验收点（G-04 / H-08）**
+
+- [ ] 本人从资料切到账号安全、再切到我的租户，激活态正确且页面可用；`enableTenant=false` 时租户项隐藏，租户页本身仍保留该项。
+- [ ] 系统管理员从用户详情进入上下文，资料详情 / 关联账号 / 令牌 / OAuth 日志 / 操作日志 / 通知记录六项可依次切换，目标 id 全程保持（`userId` / `Id` 与 `channel=InApp` 正确），刷新后仍可用，Edit 激活资料。
+- [ ] 非管理员（或缺少 `isSystemAdmin`）手工带 `?userId=` 不显示 UserNav、不请求他人摘要；无目标 / 非用户路径不显示。
+- [ ] 手机宽度（390）导航项可横向滚动且页面级无横向溢出；右侧渐隐提示存在；Tab 可聚焦，`:focus-visible` 可见，Enter 可跳转。
+- [ ] 加载、目标不存在、无权限、长用户名四态符合上文；不出现敏感字段或 localStorage 残留。
+- [ ] 回归：普通无关页面（列表 / 工作台 / 通知等）不显示 UserNav；暗色主题下颜色全部来自令牌。
 
 ## 5. 落地映射（web/src 真实文件）
 
@@ -162,7 +211,8 @@ TDesign 皮肤是魔方第三代 SPA 皮肤之一，基于 `@newlifex/cube 0.2.0
 | 表单控件 | [components/FieldInput.vue](../../../../NewLife.Cube.TDesign/web/src/components/FieldInput.vue)、[utils/form.ts](../../../../NewLife.Cube.TDesign/web/src/utils/form.ts) | `resolveControl` 已覆盖；补上传预览、Markdown/Json 全宽 |
 | 工作台 | [views/home/index.vue](../../../../NewLife.Cube.TDesign/web/src/views/home/index.vue) | KPI/监控/布局编辑已有；补 AI 诊断卡 |
 | AI 助手 | [components/AiAssistant.vue](../../../../NewLife.Cube.TDesign/web/src/components/AiAssistant.vue)、[utils/aiChat.ts](../../../../NewLife.Cube.TDesign/web/src/utils/aiChat.ts)、[utils/aiFormBridge.ts](../../../../NewLife.Cube.TDesign/web/src/utils/aiFormBridge.ts)、[utils/mermaidRenderer.ts](../../../../NewLife.Cube.TDesign/web/src/utils/mermaidRenderer.ts) | 已实现 SSE、工具卡、填充表单、Mermaid；设计稿对齐其气泡与工具卡样式 |
-| 个人资料 / 安全 | [views/account/profile.vue](../../../../NewLife.Cube.TDesign/web/src/views/account/profile.vue)、[views/account/security.vue](../../../../NewLife.Cube.TDesign/web/src/views/account/security.vue) | 改密、绑定、MFA、注销已有；补资料字段与主键校验展示 |
+| 个人资料 / 安全 | [views/account/profile.vue](../../../../NewLife.Cube.TDesign/web/src/views/account/profile.vue)、[views/account/security.vue](../../../../NewLife.Cube.TDesign/web/src/views/account/security.vue)、[views/account/tenants.vue](../../../../NewLife.Cube.TDesign/web/src/views/account/tenants.vue) | 改密、绑定、MFA、注销已有；补资料字段与主键校验展示；页头插入 UserNav（v2.0） |
+| 用户导航（v2.0） | 新增 `web/src/components/UserNav.vue`、`web/src/utils/userNav.ts`；接入 `views/account/*` 与 `views/dynamic/DynamicPage.vue` | 本人账户 + 系统管理员查看用户两类上下文，路径级激活与权限边界见 §4.2；目标摘要失败回落“用户 #id” |
 | 错误页 | [views/error/403.vue](../../../../NewLife.Cube.TDesign/web/src/views/error/403.vue)、[views/error/404.vue](../../../../NewLife.Cube.TDesign/web/src/views/error/404.vue) | 补 429/500 与首次加载骨架（可复用 `t-empty`） |
 | API 客户端 | [api/index.ts](../../../../NewLife.Cube.TDesign/web/src/api/index.ts) | `createCubeApi` + 语言/租户头；`-6/-7` 需在调用侧分流 |
 | 路由 | [router/index.ts](../../../../NewLife.Cube.TDesign/web/src/router/index.ts) | 补 `/notify`、`/admin/role`、`/admin/file`、`/admin/**` 特殊页 |
@@ -178,11 +228,11 @@ TDesign 皮肤是魔方第三代 SPA 皮肤之一，基于 `@newlifex/cube 0.2.0
 ### 6.1 已记录的设计取舍
 
 1. **TDesign 没有 Result 组件**：实测 1.12 与 1.21 的 CSS/ES 包都不含 `t-result`。状态页改用 `t-empty` + `.status-code/.status-title/.status-desc` 状态块，视觉与 Result 等价，避免发明类名。设计稿注释已标明。
-2. **设计稿工具条不属于产品 UI**：9 屏切换、明暗、宽度采用深色中性条，避免与皮肤令牌混淆；产品内不出现该条。
+2. **设计稿工具条不属于产品 UI**：10 屏切换、明暗、宽度采用深色中性条，避免与皮肤令牌混淆；产品内不出现该条。
 3. **2K 内容上限放宽**：`body[data-width=2k]` 下列表 1840、工作台 2080、系统管理 1840，避免 2560 舞台只占中间一条；1440 维持 1280 / 1440。
 4. **手机端浮层收起**：≤700px 隐藏顶栏次要按钮（搜索/刷新/主题/语言）与工具条下拉，真实实现用底部抽屉或 `t-drawer` 承载；设计稿保留按钮与角标，不画被遮挡的浮层。
 5. **通知铃铛下拉预留空间**：屏 6 的铃铛卡为展开的下拉预留 262px 纵向空间，避免像常见设计稿那样下拉盖住说明文字。
-6. **ECharts 版本**：设计稿 CDN 用 6.1.0（任务指定），仓库仍用 5.6；图表配置只用两版共有能力，不据此升级依赖。
+6. **离线图表**：v2.0 移除 ECharts CDN；设计稿无 `window.echarts` 时用内联 SVG 按同一份 option 数据作图（柱/折线/双轴与图例），并随主题切换重建；仓库图表仍用 ECharts 6.1.0，不据此改依赖。
 7. **“深度”多语言**：AI 助手的 Markdown / Mermaid 渲染前必须走 `aiMarkdown` 的清理逻辑（J-04），设计稿只做静态示意。
 
 ### 6.2 迁移步骤（建议顺序）
@@ -210,20 +260,20 @@ TDesign 皮肤是魔方第三代 SPA 皮肤之一，基于 `@newlifex/cube 0.2.0
 
 | 项 | 结果 |
 |----|------|
-| `<section` / `</section>` | 9 / 9 |
-| 9 个屏 id | `screen-login/shell/list/form/workbench/notify/account/admin/status` 全部存在 |
-| `.spec-bar` | 9 |
-| 重复 id | 0（68 个 id 唯一） |
+| `<section` / `</section>` | 10 / 10（v2.0 新增 `screen-usernav`） |
+| 10 个屏 id | `screen-login/shell/list/form/workbench/notify/account/usernav/admin/status` 全部存在 |
+| `.spec-bar` | 10 |
+| 重复 id | 0（79 个 id 唯一） |
 | `lorem` / `TODO` | 0 / 0 |
-| 非法/缺失 hash 链接 | 0（110 个 `#` 链接目标均存在） |
+| 非法/缺失 hash 链接 | 0（所有 `#` 链接目标均存在） |
 | HTML 标签闭合 | 0 错误（html.parser 栈校验） |
-| 1440 / 2560 / 390 溢出 | 9 屏均 0 溢出（`stage.scrollWidth == clientWidth`） |
-| 控制台错误 / 页面异常 / 资源失败 | 0 / 0 / 0（Chromium headless） |
+| 1440 / 390 溢出 | 10 屏均 0 溢出（`documentElement.scrollWidth == innerWidth`，离线 file://） |
+| 控制台错误 / 页面异常 / 资源失败 | 0 / 0 / 0（Chromium headless，全部网络请求已拦截） |
 | 切屏 hash 恢复 | 刷新 `#screen-notify` 后仍停留在通知屏 |
-| 主题切换 | `data-theme=dark` + `theme-mode=dark` 同时生效，ECharts 重绘 |
+| 主题切换 | `data-theme=dark` + `theme-mode=dark` 同时生效，内联 SVG 图表按新令牌重绘 |
 | 宽度示意 | 390 自动进入抽屉态，侧栏隐藏，顶栏仅保留 2 个图标 |
 | 侧栏折叠 | 232px → 64px |
-| 图表 | `#chart-list` canvas 1246×300；`#chart-monitor` 正常 |
+| 图表 | 无 ECharts 时 `#chart-list` 内联 SVG 1246×300（9 柱 + 1 折线）；`#chart-monitor` 内联 SVG 869×200（2 折线） |
 | 列设置 | 点击“列设置”滚动到抽屉演示 |
 | 暗色对比 | 页面 `#181818`、文字 90% 白；表格/菜单/弹层可读 |
 
@@ -241,10 +291,11 @@ TDesign 皮肤是魔方第三代 SPA 皮肤之一，基于 `@newlifex/cube 0.2.0
 - [ ] 壳层：面包屑、菜单搜索三路命中、多标签恢复、租户切换刷新、主题/语言/布局持久化。
 - [ ] 响应式：1440/2560 不畸形；≤992 抽屉 + 单列；≤700 表格横滚、顶栏收敛。
 - [ ] 无障碍：图标按钮 `aria-label`、`focus-visible`、危险操作二次确认。
+- [ ] G-04 / H-08（v2.0）：UserNav 两类上下文、六类管理员项、权限边界、手机横滚与六种状态按 §4.2 验收。
 
 ### 7.3 交付物
 
-- [TDesign-设计稿.html](TDesign-设计稿.html)：九屏可交互设计稿（4,513 行 / 约 386 KB）。
+- [TDesign-设计稿.html](TDesign-设计稿.html)：十屏可交互设计稿（约 4,887 行 / 约 424 KB，单文件离线，无外部请求）。
 - 本文：实现映射、令牌、收敛清单与验收标准。
 
 （完）

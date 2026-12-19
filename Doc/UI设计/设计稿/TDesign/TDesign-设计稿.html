@@ -3,11 +3,10 @@
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <meta name="description" content="NewLife 魔方 TDesign 皮肤 UI 设计稿：九屏静态规格，覆盖登录与账号（含 MFA 与动态验证码）、壳层与导航、列表与图表、表单与详情、工作台、通知域、个人中心与安全、系统管理（角色权限树/文件管理）与状态页。">
+    <meta name="description" content="NewLife 魔方 TDesign 皮肤 UI 设计稿：十屏静态规格，覆盖登录与账号（含 MFA 与动态验证码）、壳层与导航、列表与图表、表单与详情、工作台、通知域、个人中心与安全、用户导航（UserNav）、系统管理（角色权限树/文件管理）与状态页。">
     <title>TDesign 皮肤设计稿 - 魔方</title>
 
-    <!-- 固定版本 CDN：TDesign Vue Next 1.12.0 组件样式（与 web/package.json 版本一致）/ ECharts 6.1.0 图表 -->
-    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/tdesign-vue-next@1.21.0/dist/tdesign.min.css">
+    <!-- v2.0：全部样式与图标内联，单文件离线打开，无 CDN / 无外部网络请求；图表由下方内联 SVG 渲染器绘制 -->
 
     <!--
       设计稿约定（设计稿即规格）
@@ -1337,13 +1336,93 @@
             .bell-stage .t-popup__content { right: auto; max-width: calc(100cqw - 48px); }
         }
 
+        /* ===== v2.0 可访问性：全站键盘焦点可见（此前依赖浏览器默认） ===== */
+        .stage a:focus-visible, .stage button:focus-visible, .stage input:focus-visible, .stage select:focus-visible, .stage textarea:focus-visible, .stage [tabindex]:focus-visible { outline: 2px solid var(--brand); outline-offset: 2px; }
+        /* ===== v2.0 用户导航（UserNav，屏 10）新增：只引用本皮肤令牌 ===== */
+        .unav-lead { display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(0, .85fr); gap: 16px; margin-bottom: 16px; }
+        .unav-lead > *, .unav-grid > * { min-width: 0; }
+        .unav-panel { padding: 16px; border: 1px solid var(--border-light); border-radius: var(--radius); background: var(--bg-container); }
+        .unav-panel h3 { margin: 0 0 4px; font-size: 14px; font-weight: 600; color: var(--text-1); }
+        .unav-panel .cap { margin: 0; font-size: 12px; line-height: 1.7; color: var(--text-3); }
+        .unav-flow { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: 12px; font-size: 12px; }
+        .unav-flow span { display: inline-flex; align-items: center; min-height: 26px; padding: 0 9px; border: 1px solid var(--border-light); border-radius: var(--radius-sm); background: var(--bg-sub); color: var(--text-2); white-space: nowrap; }
+        .unav-flow span.is-focus { border-color: var(--brand); background: var(--brand-light); color: var(--brand); font-weight: 600; }
+        .unav-flow i { font-style: normal; color: var(--text-3); }
+        .unav-caption { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin: 16px 0 8px; font-size: 12px; font-weight: 600; color: var(--text-2); }
+        .unav-caption em { font-style: normal; font-weight: 400; color: var(--text-3); }
+        .unav { display: flex; align-items: center; gap: 10px; min-width: 0; box-sizing: border-box; padding: 6px 10px 6px 8px; border: 1px solid var(--border-light); border-radius: var(--radius); background: var(--bg-container); }
+        .unav--account { padding: 4px 8px; gap: 8px; }
+        .unav-context { display: flex; align-items: center; gap: 10px; min-width: 0; flex: 0 1 auto; max-width: 100%; padding-right: 12px; border-right: 1px solid var(--border-light); }
+        .unav-back { display: inline-grid; place-items: center; width: 32px; height: 32px; flex: none; border-radius: var(--radius-sm); color: var(--text-3); text-decoration: none; }
+        .unav-back:hover { color: var(--brand); background: var(--brand-light); }
+        .unav-back:focus-visible { outline: 2px solid var(--brand); outline-offset: 1px; }
+        .unav-avatar { display: inline-grid; place-items: center; width: 36px; height: 36px; flex: none; border-radius: var(--radius-sm); background: var(--brand-light); color: var(--brand); font-size: 14px; font-weight: 650; line-height: 1; }
+        .unav-target, .unav-label-copy { display: flex; flex-direction: column; gap: 1px; min-width: 0; line-height: 1.35; }
+        .unav-target { flex: 0 1 auto; max-width: 220px; }
+        .unav-eyebrow { color: var(--text-3); font-size: 10.5px; letter-spacing: .04em; white-space: nowrap; }
+        .unav-name, .unav-label-copy strong { overflow: hidden; color: var(--text-1); font-size: 13px; font-weight: 650; text-overflow: ellipsis; white-space: nowrap; }
+        .unav-meta { overflow: hidden; color: var(--text-3); font-size: 11px; text-overflow: ellipsis; white-space: nowrap; }
+        .unav-id { display: inline-flex; align-items: center; height: 22px; flex: none; padding: 0 7px; border-radius: var(--radius-pill); background: var(--bg-hover); color: var(--text-3); font-size: 10.5px; font-variant-numeric: tabular-nums; }
+        .unav-label { display: flex; align-items: center; gap: 8px; flex: none; padding: 0 10px 0 2px; border-right: 1px solid var(--border-light); }
+        .unav-label-icon { display: inline-grid; place-items: center; width: 32px; height: 32px; flex: none; border-radius: var(--radius-sm); background: var(--brand-light); color: var(--brand); font-size: 15px; }
+        .unav-scrollwrap { position: relative; display: flex; flex: 1 1 280px; min-width: 0; }
+        .unav-scroll { display: flex; align-items: center; gap: 2px; flex: 1 1 auto; min-width: 0; overflow-x: auto; overflow-y: hidden; padding: 1px 2px; scrollbar-width: none; scroll-snap-type: x proximity; }
+        .unav-scroll::-webkit-scrollbar { display: none; }
+        .unav--fade .unav-scrollwrap::after { content: ""; position: absolute; top: 0; right: 0; bottom: 0; width: 28px; pointer-events: none; border-radius: var(--radius); background: linear-gradient(to right, transparent, var(--bg-container)); }
+        .unav-item { display: inline-flex; align-items: center; gap: 6px; min-height: 40px; flex: none; box-sizing: border-box; padding: 0 11px; border: 1px solid transparent; border-bottom: 2px solid transparent; border-radius: var(--radius-sm); color: var(--text-2); font-size: 12.5px; font-weight: 500; line-height: 1; text-decoration: none; white-space: nowrap; scroll-snap-align: start; }
+        .unav-item:hover { background: var(--bg-hover); color: var(--text-1); }
+        .unav-item:focus-visible, .unav-item.is-fakefocus { outline: 2px solid var(--brand); outline-offset: 1px; }
+        .unav-item.is-active { border-bottom-color: var(--brand); background: var(--brand-light); color: var(--brand); font-weight: 650; }
+        .unav-item svg, .unav svg, .unav-absent svg { width: 14px; height: 14px; flex: none; }
+        .unav-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; margin-top: 8px; }
+        .unav-state { padding: 12px; border: 1px dashed var(--border-light); border-radius: var(--radius); background: var(--bg-sub); min-width: 0; }
+        .unav-state h4 { margin: 0 0 8px; font-size: 12px; font-weight: 600; color: var(--text-2); }
+        .unav-state p { margin: 8px 0 0; font-size: 11px; line-height: 1.65; color: var(--text-3); }
+        .unav-phone { width: 360px; max-width: 100%; }
+        .unav-absent { display: flex; align-items: center; gap: 8px; min-height: 42px; padding: 0 12px; border: 1px dashed var(--border-light); border-radius: var(--radius); background: var(--bg-container); color: var(--text-3); font-size: 12px; }
+        .unav-skel { display: inline-flex; align-items: center; gap: 6px; min-height: 40px; flex: none; }
+        .unav-skel i { display: inline-block; width: 52px; height: 10px; border-radius: var(--radius-sm); background: var(--bg-hover); }
+        .unav-skel i:first-child { width: 64px; }
+        .unav-specs { display: grid; grid-template-columns: 132px minmax(0, 1fr); margin: 0; border: 1px solid var(--border-light); border-radius: var(--radius); overflow: hidden; font-size: 12px; }
+        .unav-specs dt, .unav-specs dd { margin: 0; padding: 8px 10px; border-bottom: 1px solid var(--border-light); min-width: 0; line-height: 1.65; }
+        .unav-specs dt { background: var(--bg-sub); color: var(--text-2); font-weight: 600; }
+        .unav-specs dd { color: var(--text-2); }
+        .unav-specs dt:nth-last-of-type(1), .unav-specs dd:nth-last-of-type(1) { border-bottom: 0; }
+        @media (max-width: 992px) {
+            .unav-lead { grid-template-columns: minmax(0, 1fr); }
+        }
+        @media (max-width: 760px) {
+            .unav-lead, .unav-grid { grid-template-columns: minmax(0, 1fr); }
+            .unav { flex-wrap: wrap; row-gap: 8px; align-items: stretch; }
+            .unav-label { display: none; }
+            .unav-context { flex: 1 1 100%; padding-right: 0; border-right: 0; }
+            .unav-target { max-width: none; }
+            .unav-scrollwrap { flex-basis: 100%; }
+            .unav--account { flex-wrap: nowrap; }
+            .unav--account .unav-scrollwrap { flex: 1 1 auto; }
+            .unav-specs { grid-template-columns: minmax(0, 1fr); }
+            .unav-specs dt { padding-bottom: 2px; border-bottom: 0; }
+            .unav-specs dd { padding-top: 0; }
+        }
+        body[data-width="phone"] .unav-lead, body[data-width="phone"] .unav-grid { grid-template-columns: minmax(0, 1fr); }
+        body[data-width="phone"] .unav { flex-wrap: wrap; row-gap: 8px; align-items: stretch; }
+        body[data-width="phone"] .unav-label { display: none; }
+        body[data-width="phone"] .unav-context { flex: 1 1 100%; padding-right: 0; border-right: 0; }
+        body[data-width="phone"] .unav-target { max-width: none; }
+        body[data-width="phone"] .unav-scrollwrap { flex-basis: 100%; }
+        body[data-width="phone"] .unav--account { flex-wrap: nowrap; }
+        body[data-width="phone"] .unav--account .unav-scrollwrap { flex: 1 1 auto; }
+        body[data-width="phone"] .unav-specs { grid-template-columns: minmax(0, 1fr); }
+        body[data-width="phone"] .unav-specs dt { padding-bottom: 2px; border-bottom: 0; }
+        body[data-width="phone"] .unav-specs dd { padding-top: 0; }
+
     </style>
 </head>
 <body data-width="1440">
 
     <!-- 设计稿工具条：9 屏切换（同步 location.hash，刷新恢复）+ 明暗 + 宽度示意 -->
     <header class="demo-toolbar" role="banner">
-        <div class="demo-brand"><span class="dot"></span>TDesign 皮肤设计稿<span class="demo-ver">v1.0 · 2026-12-04</span></div>
+        <div class="demo-brand"><span class="dot"></span>TDesign 皮肤设计稿<span class="demo-ver">v2.0 · 2026-12-20</span></div>
 
         <nav class="demo-group" aria-label="屏幕切换">
             <button class="demo-btn on" type="button" data-screen="screen-login" aria-pressed="true">登录与账号</button>
@@ -1353,6 +1432,7 @@
             <button class="demo-btn" type="button" data-screen="screen-workbench" aria-pressed="false">工作台</button>
             <button class="demo-btn" type="button" data-screen="screen-notify" aria-pressed="false">通知</button>
             <button class="demo-btn" type="button" data-screen="screen-account" aria-pressed="false">个人中心与安全</button>
+        <button class="demo-btn" type="button" data-screen="screen-usernav" aria-pressed="false">用户导航</button>
             <button class="demo-btn" type="button" data-screen="screen-admin" aria-pressed="false">系统管理</button>
             <button class="demo-btn" type="button" data-screen="screen-status" aria-pressed="false">状态页</button>
         </nav>
@@ -3590,6 +3670,20 @@
 
                 <div class="page page--account">
                     <div class="page-inner">
+                        <!-- [G-04] v2.0：UserNav 放在页头之前；与多标签栏 12px，与页头 12px；取代原页头的“个人资料 / 安全设置”分段切换 -->
+                        <nav class="unav unav--account" aria-label="账户导航" style="margin-bottom: 12px">
+                            <span class="unav-label">
+                                <span class="unav-label-icon" aria-hidden="true"><svg><use href="#unav-i-user"/></svg></span>
+                                <span class="unav-label-copy"><span class="unav-eyebrow">我的账户</span><strong>账号中心</strong></span>
+                            </span>
+                            <span class="unav-scrollwrap">
+                                <span class="unav-scroll" role="list">
+                                    <a class="unav-item is-active" aria-current="page" href="#screen-account" role="listitem"><svg><use href="#unav-i-user"/></svg>资料</a>
+                                    <a class="unav-item" href="#screen-usernav" role="listitem"><svg><use href="#unav-i-lock"/></svg>账号安全</a>
+                                    <a class="unav-item" href="#screen-usernav" role="listitem"><svg><use href="#unav-i-building"/></svg>我的租户</a>
+                                </span>
+                            </span>
+                        </nav>
                         <div class="page-head">
                             <div>
                                 <div class="t-breadcrumb" aria-label="面包屑">
@@ -3598,12 +3692,6 @@
                                 </div>
                                 <h2 class="page-title">个人中心</h2>
                                 <p class="page-desc">资料字段来自 /Auth/Info；邮箱与手机验证状态由服务端标记，未验证时给出验证入口</p>
-                            </div>
-                            <div class="page-actions">
-                                <div class="t-tabs" style="border:1px solid var(--border-light);border-radius:var(--radius-sm);padding:2px;">
-                                    <button type="button" class="t-tabs__nav-item t-is-active" style="border:0;padding:5px 10px;">个人资料</button>
-                                    <a class="t-tabs__nav-item" href="#screen-account" style="border:0;padding:5px 10px;text-decoration:none;">安全设置</a>
-                                </div>
                             </div>
                         </div>
 
@@ -3781,6 +3869,219 @@
                                 </div>
                                 <div class="t-dialog__footer"><button type="button" class="t-button t-size-s">取消</button><button type="button" class="t-button t-size-s t-button--theme-danger" disabled>确认注销</button></div>
                             </div>
+                        </div>
+                    </div>
+                </div>
+            </section>
+
+            <!-- ==================== 屏 10：用户导航（v2.0 新增） ==================== -->
+            <!-- [G-04] 本人账户上下文：资料 / 账号安全 / 我的租户（enableTenant=true 才出现，已在租户页则保持可见） -->
+            <!-- [H-08] 系统管理员用户上下文：/Admin/User/Detail|Edit、UserConnect、UserToken、OAuthLog、Log、NotificationRecord -->
+            <!-- 权限边界：非 isSystemAdmin 永不生成指向他人的上下文；目标编号只接受正整数；摘要失败回落“用户 #id” -->
+            <svg width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false">
+                <symbol id="unav-i-user" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="3.6"/><path d="M4.5 20c1.3-4.4 4-6.5 7.5-6.5s6.2 2.1 7.5 6.5"/></symbol>
+                <symbol id="unav-i-lock" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="10" width="14" height="10" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3M12 14v2"/></symbol>
+                <symbol id="unav-i-building" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 21V5l8-2v18M12 21h8V9h-8M8 8h1M8 12h1M8 16h1M15 12h2M15 16h2"/></symbol>
+                <symbol id="unav-i-link" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1.3 1.3M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1.3-1.3"/></symbol>
+                <symbol id="unav-i-key" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="8" cy="15" r="4"/><path d="M11 12l8-8M16 5l3 3M14 7l3 3"/></symbol>
+                <symbol id="unav-i-clock" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></symbol>
+                <symbol id="unav-i-file" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M6 3h8l4 4v14H6z"/><path d="M14 3v5h4M9 13h6M9 17h6"/></symbol>
+                <symbol id="unav-i-bell" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9a6 6 0 0 1 12 0c0 5 2 6 2 6H4s2-1 2-6Z"/><path d="M10 19a2 2 0 0 0 4 0"/></symbol>
+                <symbol id="unav-i-back" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></symbol>
+                <symbol id="unav-i-info" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 11v6M12 7v.5"/></symbol>
+            </svg>
+            <section class="screen" id="screen-usernav">
+                <div class="spec-bar">
+                    <div class="spec-left">
+                        <span class="spec-no">G-04 · H-08 · J-02 · J-05（v2.0 新增）</span>
+                        <h2 class="spec-title">用户导航（UserNav）</h2>
+                        <p class="spec-purpose">把“本人账户”与“管理员查看某个用户”两种上下文统一成一条可横向滚动的用户导航：本人切换资料 / 账号安全 / 我的租户；系统管理员在用户摘要下切换资料详情、关联账号、令牌、OAuth 日志、操作日志与通知记录。当前项始终明确，目标编号全程保留。</p>
+                    </div>
+                    <div class="spec-tools">
+                        <span class="spec-tag">P1：本人 / 管理员</span>
+                        <span class="spec-tag">P2：溢出 / 异常态</span>
+                        <span class="spec-tag is-demo">t-card · t-tag · RouterLink</span>
+                    </div>
+                </div>
+
+                <div class="page page--account">
+                    <div class="page-inner">
+                        <div class="unav-lead">
+                            <div class="unav-panel">
+                                <h3>放置：多标签栏下方、页头与主内容上方</h3>
+                                <p class="cap">桌面端作为页面内容的第一条，独占一行（不再套一层卡片阴影）；窄屏按同一顺序换行，不改变入口位置。它不与顶栏用户下拉、侧栏重复，也不在无关页面出现。</p>
+                                <div class="unav-flow" aria-label="桌面端垂直间距">
+                                    <span>顶栏 48px</span><i>→</i>
+                                    <span>多标签栏 40px + 12px</span><i>→</i>
+                                    <span class="is-focus">UserNav 50px</span><i>+ 12px →</i>
+                                    <span>页头 / 主内容</span>
+                                </div>
+                                <p class="cap" style="margin-top: 8px">容器：1px <span class="inline-code">--border-light</span>，<span class="inline-code">--radius</span> 6px，<span class="inline-code">--bg-container</span> 白底；内边距 6 / 10。（管理员上下文示例，高 50px；本人账户条 44px。）</p>
+                            </div>
+                            <div class="unav-panel">
+                                <h3>边界：逻辑先行，组件只渲染</h3>
+                                <p class="cap">纯函数 <span class="inline-code">buildUserNavModel</span> 负责解析与权限；组件不请求“他人详情”以外的数据，也不把目标写入 localStorage。</p>
+                                <div class="unav-flow" aria-label="边界规则">
+                                    <span>targetId 仅正整数</span><span>非管理员不显示他人上下文</span><span>无目标不显示</span><span>Edit 激活“资料详情”</span>
+                                </div>
+                                <p class="cap" style="margin-top: 8px"><b>目标编号优先级：</b>路由参数 <span class="inline-code">id</span> → 查询 <span class="inline-code">userId</span> → <span class="inline-code">Id</span> / <span class="inline-code">id</span>（仅 Detail / Edit）。关联列表上普通记录的 id 不会被当成用户编号。</p>
+                            </div>
+                        </div>
+
+                        <div class="unav-caption"><span>① 本人账户上下文</span><em>资料 / 账号安全 / 我的租户（enableTenant === true；已在租户页时保持可见）</em></div>
+                        <nav class="unav unav--account" aria-label="账户导航（示例）">
+                            <span class="unav-label">
+                                <span class="unav-label-icon" aria-hidden="true"><svg><use href="#unav-i-user"/></svg></span>
+                                <span class="unav-label-copy"><span class="unav-eyebrow">我的账户</span><strong>账号中心</strong></span>
+                            </span>
+                            <span class="unav-scrollwrap">
+                                <span class="unav-scroll" role="list">
+                                    <a class="unav-item is-active" aria-current="page" href="#screen-usernav" role="listitem"><svg><use href="#unav-i-user"/></svg>资料</a>
+                                    <a class="unav-item" href="#screen-usernav" role="listitem"><svg><use href="#unav-i-lock"/></svg>账号安全</a>
+                                    <a class="unav-item" href="#screen-usernav" role="listitem"><svg><use href="#unav-i-building"/></svg>我的租户</a>
+                                </span>
+                            </span>
+                        </nav>
+
+                        <div class="unav-caption"><span>② 系统管理员查看某个用户</span><em>仅 isSystemAdmin === true，且能确定目标用户时显示</em></div>
+                        <nav class="unav" aria-label="指定用户导航（示例）">
+                            <span class="unav-context">
+                                <a class="unav-back" href="#screen-usernav" aria-label="返回用户列表"><svg><use href="#unav-i-back"/></svg></a>
+                                <span class="unav-avatar" aria-hidden="true">陈</span>
+                                <span class="unav-target">
+                                    <span class="unav-eyebrow">管理员查看</span>
+                                    <strong class="unav-name">陈明</strong>
+                                    <span class="unav-meta">@chenming · 系统管理员</span>
+                                </span>
+                                <span class="unav-id" aria-label="用户编号 10003">#10003</span>
+                            </span>
+                            <span class="unav-scrollwrap">
+                                <span class="unav-scroll" role="list">
+                                    <a class="unav-item is-active" aria-current="page" href="#screen-usernav" role="listitem"><svg><use href="#unav-i-user"/></svg>资料详情</a>
+                                    <a class="unav-item" href="#screen-usernav" role="listitem"><svg><use href="#unav-i-link"/></svg>关联账号</a>
+                                    <a class="unav-item" href="#screen-usernav" role="listitem"><svg><use href="#unav-i-key"/></svg>令牌</a>
+                                    <a class="unav-item" href="#screen-usernav" role="listitem"><svg><use href="#unav-i-clock"/></svg>OAuth 日志</a>
+                                    <a class="unav-item" href="#screen-usernav" role="listitem"><svg><use href="#unav-i-file"/></svg>操作日志</a>
+                                    <a class="unav-item" href="#screen-usernav" role="listitem"><svg><use href="#unav-i-bell"/></svg>通知记录</a>
+                                </span>
+                            </span>
+                        </nav>
+
+                        <div class="unav-caption"><span>③ 手机 390px 横向溢出</span><em>不换行挤压：导航项横向滚动；右侧渐隐提示可继续滚动</em></div>
+                        <div class="unav-phone">
+                            <nav class="unav unav--fade" aria-label="手机宽度用户导航（示例）">
+                                <span class="unav-context">
+                                    <a class="unav-back" href="#screen-usernav" aria-label="返回用户列表"><svg><use href="#unav-i-back"/></svg></a>
+                                    <span class="unav-avatar" aria-hidden="true">陈</span>
+                                    <span class="unav-target"><span class="unav-eyebrow">管理员查看</span><strong class="unav-name">陈明</strong></span>
+                                    <span class="unav-id">#10003</span>
+                                </span>
+                                <span class="unav-scrollwrap">
+                                    <span class="unav-scroll" role="list" tabindex="0" aria-label="用户导航项，可横向滚动">
+                                        <a class="unav-item is-active" aria-current="page" href="#screen-usernav" role="listitem"><svg><use href="#unav-i-user"/></svg>资料详情</a>
+                                        <a class="unav-item" href="#screen-usernav" role="listitem"><svg><use href="#unav-i-link"/></svg>关联账号</a>
+                                        <a class="unav-item" href="#screen-usernav" role="listitem"><svg><use href="#unav-i-key"/></svg>令牌</a>
+                                        <a class="unav-item" href="#screen-usernav" role="listitem"><svg><use href="#unav-i-clock"/></svg>OAuth 日志</a>
+                                        <a class="unav-item" href="#screen-usernav" role="listitem"><svg><use href="#unav-i-file"/></svg>操作日志</a>
+                                        <a class="unav-item" href="#screen-usernav" role="listitem"><svg><use href="#unav-i-bell"/></svg>通知记录</a>
+                                    </span>
+                                </span>
+                            </nav>
+                        </div>
+
+                        <div class="unav-caption"><span>④ 状态与边界</span><em>所有状态都保留可操作入口，不用空白或整页错误代替</em></div>
+                        <div class="unav-grid">
+                            <div class="unav-state">
+                                <h4>加载：先显示“用户 #id”，摘要回来只替换文字</h4>
+                                <div class="unav" aria-busy="true" aria-label="用户导航加载中">
+                                    <span class="unav-context">
+                                        <span class="unav-avatar" aria-hidden="true">#</span>
+                                        <span class="unav-target"><span class="unav-eyebrow">管理员查看</span><strong class="unav-name">用户 #10003</strong></span>
+                                    </span>
+                                    <span class="unav-scrollwrap"><span class="unav-scroll"><span class="unav-skel"><i></i><i></i><i></i><i></i></span></span></span>
+                                </div>
+                                <p>条高固定 50px，不骨架整条；摘要后到只改姓名与次级信息；请求失败回退“用户 #10003”。</p>
+                            </div>
+                            <div class="unav-state">
+                                <h4>目标不存在 / 摘要无权读取</h4>
+                                <div class="unav" aria-label="目标用户摘要不可用">
+                                    <span class="unav-context">
+                                        <a class="unav-back" href="#screen-usernav" aria-label="返回用户列表"><svg><use href="#unav-i-back"/></svg></a>
+                                        <span class="unav-avatar" aria-hidden="true">#</span>
+                                        <span class="unav-target"><span class="unav-eyebrow">管理员查看</span><strong class="unav-name">用户 #99999</strong><span class="unav-meta">资料不可用</span></span>
+                                        <span class="unav-id">#99999</span>
+                                    </span>
+                                    <span class="unav-scrollwrap"><span class="unav-scroll"><a class="unav-item is-active" aria-current="page" href="#screen-usernav">资料详情</a></span></span>
+                                </div>
+                                <p>不显示敏感字段；导航仍可切换到详情页，由详情页展示自身的 404 / 403 提示。</p>
+                            </div>
+                            <div class="unav-state">
+                                <h4>非管理员带 ?userId=10002 → 整条不渲染</h4>
+                                <div class="unav-absent"><svg><use href="#unav-i-lock"/></svg><span>这里没有 UserNav。非 isSystemAdmin 不解析他人目标、不发请求，也不出现指向他人的链接。</span></div>
+                                <p>缺 <span class="inline-code">isSystemAdmin</span> 字段按无权限处理；本人上下文不受影响。</p>
+                            </div>
+                            <div class="unav-state">
+                                <h4>无目标 / 非用户路径 → 不渲染</h4>
+                                <div class="unav-absent"><svg><use href="#unav-i-info"/></svg><span>例如 /Admin/UserConnect 没有 userId，或普通列表 /Admin/User → 不出现导航。</span></div>
+                                <p>隐藏条件由路径与正整数目标决定，不靠后端接口报错来兜底。</p>
+                            </div>
+                            <div class="unav-state">
+                                <h4>长用户名：单行省略，不撑宽</h4>
+                                <div class="unav" aria-label="长用户名示例">
+                                    <span class="unav-context">
+                                        <span class="unav-avatar" aria-hidden="true">欧</span>
+                                        <span class="unav-target"><span class="unav-eyebrow">管理员查看</span><strong class="unav-name" title="欧阳娜娜·阿卜杜拉·买买提·陈明">欧阳娜娜·阿卜杜拉·买买提·陈明</strong><span class="unav-meta">@ouyangnana-abdullah-mai · 系统管理员</span></span>
+                                        <span class="unav-id">#10006</span>
+                                    </span>
+                                    <span class="unav-scrollwrap"><span class="unav-scroll"><a class="unav-item is-active" aria-current="page" href="#screen-usernav">资料详情</a></span></span>
+                                </div>
+                                <p>姓名最多 220px 后省略号 + <span class="inline-code">title</span> 全文；窄屏 <span class="inline-code">min-width: 0</span> 后不挤掉编号。</p>
+                            </div>
+                            <div class="unav-state">
+                                <h4>键盘焦点：2px 主色描边，Tab → Enter</h4>
+                                <div class="unav" aria-label="键盘焦点示例">
+                                    <span class="unav-context">
+                                        <span class="unav-avatar" aria-hidden="true">陈</span>
+                                        <span class="unav-target"><span class="unav-eyebrow">管理员查看</span><strong class="unav-name">陈明</strong><span class="unav-meta">@chenming · 系统管理员</span></span>
+                                    </span>
+                                    <span class="unav-scrollwrap"><span class="unav-scroll"><a class="unav-item is-active" aria-current="page" href="#screen-usernav">资料详情</a><a class="unav-item is-fakefocus" href="#screen-usernav">关联账号</a><a class="unav-item" href="#screen-usernav">令牌</a></span></span>
+                                </div>
+                                <p>选中项 <span class="inline-code">aria-current="page"</span>；<span class="inline-code">nav aria-label</span>；返回按钮有独立名称；图标不单独承担含义。</p>
+                            </div>
+                        </div>
+
+                        <div class="unav-caption"><span>⑤ 规格（落地验收）</span><em>数值与 <span class="inline-code">UserNav.vue</span> 对应；颜色只用令牌</em></div>
+                        <dl class="unav-specs">
+                            <dt>入口位置</dt>
+                            <dd>页面内容第一块：本人账户页（资料 / 账号安全 / 我的租户）与系统管理员的用户相关页；顶栏用户菜单仍是全局入口。普通页面不显示。</dd>
+                            <dt>布局尺寸</dt>
+                            <dd>本人账户条高 44px；管理员条高 50px（头像 36 + 上下 6 + 边框）；导航项最小高 40px，桌面单行。返回按钮 32×32，头像 36×36，编号胶囊 22px 高。</dd>
+                            <dt>间距</dt>
+                            <dd>与多标签栏 12px、与页头 / 主内容 12px；条内 gap 10px（本人 8px），上下文右内边距 12px + 1px 分隔线；导航项水平内边距 11px。</dd>
+                            <dt>激活态</dt>
+                            <dd>主色浅底 <span class="inline-code">--brand-light</span> + 2px 底部主色指示 + 主色 650 字重 + <span class="inline-code">aria-current="page"</span>。按路径判定；Edit 激活资料；关联项按各自路径。</dd>
+                            <dt>链接与查询</dt>
+                            <dd>资料 <span class="inline-code">/Admin/User/Detail?Id={id}</span>（已有 <span class="inline-code">/Detail/:id</span> 的皮肤保留兼容）；其余 <span class="inline-code">?userId={id}</span>；通知记录固定 <span class="inline-code">&amp;channel=InApp</span>；<span class="inline-code">RouterLink</span> 站内跳转，不整页刷新。</dd>
+                            <dt>悬停 / 聚焦</dt>
+                            <dd>悬停 <span class="inline-code">--bg-hover</span> + <span class="inline-code">--text-1</span>；<span class="inline-code">:focus-visible</span> 2px 主色描边、offset 1px；不靠颜色单独表达激活。</dd>
+                            <dt>横向溢出</dt>
+                            <dd>导航项 <span class="inline-code">flex: none</span> 且 <span class="inline-code">white-space: nowrap</span>，滚动容器 <span class="inline-code">overflow-x:auto</span> + 隐藏滚动条；右侧 28px 主色到卡片底的渐隐，滚到尽头即消失；页面本身不横向滚动。</dd>
+                            <dt>移动端</dt>
+                            <dd>≤760px：管理员上下文独占第一行，导航项换到第二行可横滚；本人账户隐藏“账号中心”标签，只留三个导航项。触控目标 ≥40px，RTL 下使用逻辑方向。</dd>
+                            <dt>加载 / 不存在</dt>
+                            <dd>加载时先显示“用户 #id”，条高不变；摘要失败、目标不存在都回退“用户 #id”（可带“资料不可用”），不显示邮箱等敏感字段，不阻断导航。</dd>
+                            <dt>权限</dt>
+                            <dd>仅 <span class="inline-code">isSystemAdmin === true</span> 且能确定目标才显示他人上下文；无该字段按无权限。不调用用户详情接口拉取他人资料，摘要请求为可选且失败可回落。</dd>
+                            <dt>长用户名</dt>
+                            <dd>姓名与次级信息单行省略（姓名 max-width 220px，窄屏不限但受 flex 约束），编号与激活项不被挤掉；<span class="inline-code">title</span> 保留全文。</dd>
+                            <dt>键盘 / ARIA</dt>
+                            <dd><span class="inline-code">nav aria-label</span>、列表 <span class="inline-code">role="list"</span>、项 <span class="inline-code">role="listitem"</span>、当前项 <span class="inline-code">aria-current="page"</span>；Tab 顺序与视觉一致；滚动容器可聚焦；图标 <span class="inline-code">aria-hidden</span>；返回按钮有 <span class="inline-code">aria-label</span>。</dd>
+                            <dt>主题令牌</dt>
+                            <dd>文字 <span class="inline-code">--text-1/2/3</span>、底 <span class="inline-code">--bg-container</span>、悬停 <span class="inline-code">--bg-hover</span>、线 <span class="inline-code">--border-light</span>、主色 <span class="inline-code">--brand</span> / <span class="inline-code">--brand-light</span>、圆角 <span class="inline-code">--radius</span> / <span class="inline-code">--radius-pill</span>；暗色由 <span class="inline-code">html[data-theme=dark]</span> 自动覆盖，不写死颜色。</dd>
+                        </dl>
+
+                        <div class="spec-note mt-4">
+                            <b>v2.0 用户导航评审点：</b>新增屏 10（本人 / 管理员两类上下文、手机溢出、6 个状态）；账户屏顶部插入真实位置的 UserNav，原页头的“个人资料 / 安全设置”分段切换由 UserNav 取代；全站交互补 <span class="inline-code">:focus-visible</span> 主色描边。保留原 9 屏的资料卡、编辑表单、登录记录与安全卡；改进为 44 / 50px 的双高度条、40px 触控项、12px 节奏与一致的焦点描边；新增统一目标编号解析、无权限不显示、摘要失败回落、长文本省略与渐隐滚动提示。验收：见文末“设计稿自检”与“实现验收”中 G-04 / H-08 两项。
                         </div>
                     </div>
                 </div>
@@ -4226,12 +4527,11 @@
         </main>
     </div>
 
-    <script src="https://cdn.jsdelivr.net/npm/echarts@6.1.0/dist/echarts.min.js"></script>
     <script>
         (function () {
             'use strict';
 
-            var SCREENS = ['screen-login', 'screen-shell', 'screen-list', 'screen-form', 'screen-workbench', 'screen-notify', 'screen-account', 'screen-admin', 'screen-status'];
+            var SCREENS = ['screen-login', 'screen-shell', 'screen-list', 'screen-form', 'screen-workbench', 'screen-notify', 'screen-account', 'screen-usernav', 'screen-admin', 'screen-status'];
             var DEFAULT_SCREEN = 'screen-login';
             var root = document.documentElement;
             var charts = {};
@@ -4443,9 +4743,81 @@
                 };
             }
 
+            /** 无 ECharts（离线单文件）时用内联 SVG 画出同一组数据；颜色仍取当前主题令牌。 */
+            function fallbackChartSvg(option) {
+                var c = chartColors();
+                var data = (option.xAxis && option.xAxis.data) || [];
+                var series = option.series || [];
+                var axes = Array.isArray(option.yAxis) ? option.yAxis : [option.yAxis || {}];
+                var W = 640, H = 240, L = 42, R = 18, T = 18, B = 42;
+                var plotW = W - L - R, plotH = H - T - B;
+                var out = ['<svg data-fallback-chart="1" viewBox="0 0 ' + W + ' ' + H + '" aria-hidden="true" style="display:block;width:100%;height:100%">'];
+                var g, y;
+                for (g = 0; g <= 4; g++) {
+                    y = T + plotH * g / 4;
+                    out.push('<line x1="' + L + '" y1="' + y + '" x2="' + (W - R) + '" y2="' + y + '" stroke="' + c.grid + '" stroke-dasharray="3 4"/>');
+                }
+                var baseMax = 0;
+                series.forEach(function (s, si) {
+                    var axis = axes[s.yAxisIndex || 0] || axes[0] || {};
+                    var m = typeof axis.max === 'number' ? axis.max : 0;
+                    if (!m) s.data.forEach(function (v) { if (Number(v) > m) m = Number(v); });
+                    m = m || 1;
+                    if (si === 0) baseMax = m;
+                    var color = (s.itemStyle && s.itemStyle.color) || (s.lineStyle && s.lineStyle.color) || c.brand;
+                    out.push('<g data-series="' + si + '">');
+                    if (s.type === 'bar') {
+                        var bw = Math.max(4, plotW / Math.max(1, data.length) * 0.42);
+                        s.data.forEach(function (v, i) {
+                            var h = plotH * Math.max(0, Number(v) || 0) / m;
+                            var x = L + (i + 0.5) * plotW / Math.max(1, data.length) - bw / 2;
+                            out.push('<rect x="' + x.toFixed(1) + '" y="' + (T + plotH - h).toFixed(1) + '" width="' + bw.toFixed(1) + '" height="' + h.toFixed(1) + '" rx="2" fill="' + color + '"/>');
+                        });
+                    } else {
+                        var step = data.length > 1 ? plotW / (data.length - 1) : 0;
+                        var pts = s.data.map(function (v, i) {
+                            return (L + i * step).toFixed(1) + ',' + (T + plotH - plotH * Math.max(0, Number(v) || 0) / m).toFixed(1);
+                        });
+                        out.push('<polyline points="' + pts.join(' ') + '" fill="none" stroke="' + color + '" stroke-width="2" stroke-linejoin="round"/>');
+                        if (s.symbol !== 'none') {
+                            pts.forEach(function (p) {
+                                var xy = p.split(',');
+                                out.push('<circle cx="' + xy[0] + '" cy="' + xy[1] + '" r="2.5" fill="' + color + '"/>');
+                            });
+                        }
+                    }
+                    out.push('</g>');
+                });
+                var tick = data.length > 8 ? 2 : 1;
+                data.forEach(function (label, i) {
+                    if (i % tick !== 0 && i !== data.length - 1) return;
+                    var stepX = data.length > 1 ? plotW / (data.length - 1) : 0;
+                    var x = data.length > 1 ? L + i * stepX : L + plotW / 2;
+                    out.push('<text x="' + x.toFixed(1) + '" y="' + (T + plotH + 16) + '" text-anchor="middle" font-size="10" fill="' + c.text + '">' + label + '</text>');
+                });
+                for (g = 0; g <= 4; g++) {
+                    y = T + plotH * g / 4;
+                    out.push('<text x="' + (L - 6) + '" y="' + (y + 3) + '" text-anchor="end" font-size="9" fill="' + c.text + '">' + Math.round(baseMax * (4 - g) / 4) + '</text>');
+                }
+                var lx = L;
+                series.forEach(function (s) {
+                    var color = (s.itemStyle && s.itemStyle.color) || (s.lineStyle && s.lineStyle.color) || c.brand;
+                    out.push('<rect x="' + lx + '" y="' + (H - 12) + '" width="8" height="8" rx="2" fill="' + color + '"/>');
+                    out.push('<text x="' + (lx + 12) + '" y="' + (H - 5) + '" font-size="10" fill="' + c.text + '">' + s.name + '</text>');
+                    lx += 86;
+                });
+                out.push('</svg>');
+                return out.join('');
+            }
+
             function renderChart(id, option) {
                 var el = document.getElementById(id);
-                if (!el || !window.echarts || !el.offsetParent) return;
+                if (!el || !el.offsetParent) return;
+                if (!window.echarts) {
+                    // 离线单文件：不依赖 CDN，也不发请求。
+                    if (!el.querySelector('[data-fallback-chart]')) el.innerHTML = fallbackChartSvg(option);
+                    return;
+                }
                 var inst = charts[id];
                 if (!inst || inst.isDisposed()) {
                     inst = window.echarts.init(el);
