@@ -72,7 +72,7 @@
             </template>
             <template v-else>
               <t-menu-item v-for="root in topMenuList" :key="'root-' + root.id" :value="'root-' + root.id">
-                {{ root.displayName || root.name }}
+                {{ translate(root.displayName || root.name) }}
               </t-menu-item>
             </template>
           </t-head-menu>
@@ -302,7 +302,7 @@ function resolveTabTitle(path: string, fullPath?: string): string {
   const target = path || '';
   if (!isCustomPath(target)) {
     const chain = findMenuChain(userStore.menus as MenuItem[], target);
-    if (chain.length) return chain[chain.length - 1].displayName || chain[chain.length - 1].name;
+    if (chain.length) return translate(chain[chain.length - 1].displayName || chain[chain.length - 1].name);
   }
   const resolved = router.resolve(fullPath || target);
   return translate(String(resolved.meta.title || target));
@@ -507,7 +507,7 @@ const breadcrumb = computed(() => {
   if (special[route.path]) return [];
   if (isCustomPath(route.path)) return route.meta.title ? [translate(String(route.meta.title))] : [];
   const chain = findMenuChain(userStore.menus as MenuItem[], route.path);
-  const names = chain.slice(1).map((item) => item.displayName || item.name);
+  const names = chain.slice(1).map((item) => translate(item.displayName || item.name));
   if (names.length) return names;
   return route.meta.title && route.path !== '/home' ? [translate(String(route.meta.title))] : [];
 });

@@ -33,6 +33,7 @@
 import type { MenuItem } from '@newlifex/cube';
 import { EllipsisIcon } from 'tdesign-icons-vue-next';
 import { resolveMenuIcon } from '@/utils/menu';
+import { translate } from '@/utils/i18n';
 
 defineOptions({ name: 'MenuTree' });
 
@@ -50,7 +51,7 @@ function hasChildren(item: MenuItem): boolean {
 }
 
 function labelOf(item: MenuItem): string {
-  return item.displayName || item.name;
+  return translate(item.displayName || item.name);
 }
 
 function itemKey(item: MenuItem): string {

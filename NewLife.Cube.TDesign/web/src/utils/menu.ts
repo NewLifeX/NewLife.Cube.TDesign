@@ -4,6 +4,7 @@
 import type { MenuItem } from '@newlifex/cube';
 import type { Component } from 'vue';
 import { resolveIconComponent } from './icons';
+import { translate } from './i18n';
 
 /** 扁平化菜单树 */
 export function flattenMenus(menus: MenuItem[]): MenuItem[] {
@@ -71,7 +72,7 @@ export function filterMenus(menus: MenuItem[], keyword: string): MenuItem[] {
         result.push(...children);
         continue;
       }
-      const haystack = `${item.name ?? ''} ${item.displayName ?? ''} ${item.pinYin ?? ''} ${item.initials ?? ''}`.toLowerCase();
+    const haystack = `${item.name ?? ''} ${item.displayName ?? ''} ${translate(item.displayName ?? '')} ${item.pinYin ?? ''} ${item.initials ?? ''}`.toLowerCase();
       const hit = isMenuSearchable(item) && haystack.includes(text);
       if (hit || children.length) {
         const kept = children.length ? children : hit ? (item.children ? omitUnsearchable(item.children as MenuItem[]) : item.children) : [];
@@ -136,7 +137,7 @@ export function buildMenuSearchEntries(menus: MenuItem[]): MenuSearchEntry[] {
     const url = item.url || '';
     if (!url || item.visible === false || !isMenuSearchable(item)) continue;
     const chain = findMenuChain(menus, url);
-    const nameOf = (node: MenuItem) => node.displayName || node.name;
+  const nameOf = (node: MenuItem) => translate(node.displayName || node.name);
     const path = chain.length ? chain.map(nameOf).join(' / ') : nameOf(item);
     const searchPath = chain.length ? chain.filter(isMenuSearchable).map(nameOf).join(' / ') : nameOf(item);
     result.push({
@@ -267,7 +268,7 @@ export function findMenuForPageHeader(menus: MenuItem[], url: string): MenuNode 
 /** 菜单显示名：displayName 与 name 分别去空白后优先 displayName，纯空白 displayName 回退 name */
 export function menuTitleOf(item?: MenuNode | null): string {
   const displayName = (item?.displayName ?? '').trim();
-  return displayName || (item?.name ?? '').trim();
+  return translate(displayName || (item?.name ?? '').trim());
 }
 
 /** 菜单描述：缺失或纯空白时返回空串，由页面决定不渲染 */
