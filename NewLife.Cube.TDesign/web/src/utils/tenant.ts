@@ -41,3 +41,31 @@ export function tenantHeaders(): Record<string, string> {
   const code = loadTenant();
   return code ? { 'X-Tenant': code } : {};
 }
+
+/**
+ * 当前用户是否存在可切换的租户目标。
+ *
+ * 与壳层租户切换器共用口径：多租户开启，且除当前租户外还有其他租户，
+ * 或系统管理员当前位于租户内可返回管理后台。
+ *
+ * @param info 当前用户信息
+ * @returns 是否可切换租户
+ */
+export interface TenantSwitchSource {
+  /** 是否开启多租户 */
+  enableTenant?: boolean;
+  /** 当前租户编号，0=管理后台 */
+  tenantId?: number;
+  /** 是否系统管理员 */
+  isSystemAdmin?: boolean;
+  /** 本人所属租户列表 */
+  tenants?: Array<{ id?: number }> | null;
+}
+
+export function canSwitchTenant(info?: TenantSwitchSource | null): boolean {
+  if (!info || info.enableTenant !== true) return false;
+  const current = info.tenantId ?? 0;
+  const tenants = info.tenants ?? [];
+  if (tenants.some((item) => item?.id !== current)) return true;
+  return info.isSystemAdmin === true && current !== 0;
+}

@@ -66,6 +66,25 @@ export function setLocale(language?: string | null): string {
 }
 
 /**
+ * 按站点配置的当前语言应用界面语言。
+ *
+ * 用户已显式选择语言时保留其偏好；未选择时跟随站点/租户下发的默认语言，
+ * 只更新词表与 `<html lang/dir>`，不把站点默认值写成用户偏好。
+ *
+ * @param language 站点下发的当前语言
+ */
+export function applySiteLanguage(language?: string | null): void {
+  const next = (language || '').trim();
+  if (!next || loadLanguage()) return;
+  if (next === locale.value) {
+    applyHtmlLanguage(next);
+    return;
+  }
+  locale.value = next;
+  applyHtmlLanguage(next);
+}
+
+/**
  * 词条是否已收录（用于测试与诊断）。
  *
  * @param text 简体中文原文

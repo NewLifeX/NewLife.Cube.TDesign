@@ -209,6 +209,7 @@ import { useUserStore } from '@/stores/user';
 import { filterMenus, findMenuByUrl, findMenuChain, mixSideMenus, topMenus } from '@/utils/menu';
 import { translate } from '@/utils/i18n';
 import { getTabMenuState, type TabMenuAction } from '@/utils/tabMenu';
+import { canSwitchTenant, saveTenant } from '@/utils/tenant';
 
 const route = useRoute();
 const router = useRouter();
@@ -586,7 +587,10 @@ async function onUserMenuClick(data: { value?: string | number }) {
 }
 
 async function handleLogout() {
+  const canSwitch = canSwitchTenant(userStore.userInfo);
   await userStore.logout();
+  // 可切换多个租户的用户退出后不沿用上次租户，下次登录显式选择或走默认租户
+  if (canSwitch) saveTenant('');
   try {
     sessionStorage.removeItem(TABS_KEY);
   } catch {

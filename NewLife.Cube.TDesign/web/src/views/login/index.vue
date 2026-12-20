@@ -6,7 +6,7 @@
           <img v-if="logoSrc" :src="logoSrc" class="hero-logo" alt="" />
           <span v-else class="hero-logo-fallback">{{ $t('魔') }}</span>
           <div class="hero-brand-text">
-            <strong>{{ $t('魔方管理平台') }}</strong>
+            <strong>{{ siteConfig?.name || $t('魔方管理平台') }}</strong>
             <span>{{ $t('NewLife Cube · TDesign 皮肤') }}</span>
           </div>
         </div>
@@ -48,6 +48,27 @@
         </template>
       </t-alert>
       <t-alert v-if="lockMessage" theme="warning" class="login-alert" :message="lockMessage" />
+      <t-alert v-if="configError" theme="error" class="login-alert" :message="configError" data-testid="login-config-error" />
+
+      <!-- 登录前明确当前租户，并允许在登录页直接切换（不改变登录态） -->
+      <div v-if="showTenantBanner" class="tenant-context" data-testid="login-tenant-context">
+        <span class="tenant-context-text">{{ tenantTip }}</span>
+        <t-select
+          v-if="showTenantSwitch && tenantOptions.length"
+          :value="currentTenantId ?? undefined"
+          size="small"
+          class="tenant-context-switch"
+          data-testid="login-tenant-switch"
+          @change="handleTenantSwitch"
+        >
+          <t-option
+            v-for="item in tenantOptions"
+            :key="item.id"
+            :value="item.id"
+            :label="item.name || item.code || String(item.id)"
+          />
+        </t-select>
+      </div>
 
       <t-tabs v-model="activeTab">
         <!-- 密码登录 -->
@@ -191,8 +212,7 @@
 </template>
 
 <script setup lang="ts">
-import { translate as $t } from '@/utils/i18n';
-import type { LoginTenantFields } from '@/utils/tenantDenied';
+import { applySiteLanguage, translate as $t } from '@/utils/i18n';
 import { computed, onBeforeUnmount, onMounted, reactive, ref } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import { MessagePlugin } from 'tdesign-vue-next';
@@ -224,12 +244,14 @@ const oauthProviders = ref<OAuthProvider[]>([]);
 const loginConfig = ref<LoginConfig | null>(null);
 const siteConfig = ref<SiteConfig | null>(null);
 const errorMessage = ref('');
+const configError = ref('');
 const pendingMessage = ref('');
 const pendingAccount = ref('');
 const pendingChannel = ref('Mail');
 const lockMessage = ref('');
 const remember = ref(false);
 const tenantCode = ref('');
+const selectedTenantId = ref<number | null>(null);
 const rateLimitCountdown = ref(0);
 let rateLimitTimer: ReturnType<typeof setInterval> | null = null;
 
@@ -261,13 +283,89 @@ const mailEnabled = computed(() => loginConfig.value?.login?.mail === true);
 const registerEnabled = computed(() => loginConfig.value?.register?.enabled === true);
 const forgotEnabled = computed(() => smsEnabled.value || mailEnabled.value);
 const enableTenant = computed(() => loginConfig.value?.enableTenant === true);
+/** 登录链接可用 ?tenant={编号|编码|名称} 指定租户；未指定时由服务端按当前上下文解析 */
+const tenantQuery = computed<string | undefined>(() => {
+  const value = route.query.tenant;
+  const text = Array.isArray(value) ? value[0] : value;
+  return text ? String(text) : undefined;
+});
+/** 可切换租户列表 */
+const tenantOptions = computed(() => loginConfig.value?.tenants ?? []);
+/** 当前租户编号：切换下拉后以本地选择为准，否则按服务端回传编码反查 */
+const currentTenantId = computed<number | null>(() => {
+  if (selectedTenantId.value != null) return selectedTenantId.value;
+  const code = loginConfig.value?.code;
+  if (!code) return null;
+  return tenantOptions.value.find((item) => item.code === code)?.id ?? null;
+});
+/** 当前租户名称：服务端未回传时按列表回退，避免提示为空 */
+const currentTenantName = computed(() => {
+  const cfg = loginConfig.value;
+  if (cfg?.tenantName) return cfg.tenantName;
+  const hit = tenantOptions.value.find((item) => item.id === currentTenantId.value);
+  return hit?.name || hit?.code || '';
+});
+/** 是否显示当前租户提示：服务端开关与解析到的租户名同时满足 */
+const showTenantBanner = computed(() => loginConfig.value?.loginShowTenant === true && !!currentTenantName.value);
+const showTenantSwitch = computed(() => loginConfig.value?.loginTenantSwitch === true);
 // 已开启「登录页显示租户」且解析到租户时提示，避免用户进到默认租户而毫不知情
 const tenantTip = computed(() => {
-  // 共享包类型尚未含租户字段，按后端契约断言（见 utils/tenantDenied）
-  const cfg = loginConfig.value as (typeof loginConfig.value & LoginTenantFields) | null;
-  if (!cfg?.loginShowTenant || !cfg.tenantName) return '';
-  return $t('正在登录：{0}', cfg.tenantName);
+  if (!showTenantBanner.value) return '';
+  return $t('正在登录：{0}', currentTenantName.value);
 });
+
+/** 应用站点/租户品牌与默认语言：品牌、Logo、版权、默认语言随登录配置切换 */
+function applySiteData(site?: SiteConfig | null) {
+  siteConfig.value = site ?? null;
+  if (!site) return;
+  appStore.siteConfig = site;
+  if (site.language?.current) applySiteLanguage(site.language.current);
+  if (typeof document !== 'undefined' && site.name) document.title = site.name;
+}
+
+/** 应用登录配置：能力开关、OAuth 列表与租户字段 */
+function applyLoginConfig(config: LoginConfig, fallbackTenant?: string) {
+  loginConfig.value = config;
+  oauthProviders.value = config.oauth ?? [];
+  tenantCode.value = config.code ?? fallbackTenant ?? '';
+  if (config.login?.password === false) {
+    if (config.login.sms) activeTab.value = 'sms';
+    else if (config.login.mail) activeTab.value = 'email';
+  }
+  if (config.login?.captcha) {
+    showCaptcha.value = true;
+    void loadCaptcha();
+  } else {
+    showCaptcha.value = false;
+  }
+}
+
+/** 登录页切换租户：重新拉取该租户的登录配置与站点品牌，未登录因此不刷新页面 */
+async function handleTenantSwitch(value: unknown) {
+  const raw = Array.isArray(value) ? value[0] : value;
+  const tenantId = Number(raw);
+  if (!Number.isFinite(tenantId)) return;
+  const target = tenantOptions.value.find((item) => item.id === tenantId);
+  const key = target?.code || String(tenantId);
+  configError.value = '';
+  try {
+    const [configRes, siteRes] = await Promise.all([
+      api.user.getLoginConfig(key),
+      api.site.getSite(key).catch(() => null),
+    ]);
+    if (!configRes.data) {
+      configError.value = configRes.message || $t('切换租户失败');
+      return;
+    }
+    selectedTenantId.value = tenantId;
+    applyLoginConfig(configRes.data, key);
+    if (siteRes?.data) applySiteData(siteRes.data);
+    errorMessage.value = '';
+  } catch (ex) {
+    configError.value = ex instanceof Error ? ex.message : $t('切换租户失败');
+    MessagePlugin.error(configError.value);
+  }
+}
 
 onMounted(async () => {
   if (api.tokenManager.getToken()) {
@@ -276,24 +374,15 @@ onMounted(async () => {
   }
   try {
     const [configRes, siteRes] = await Promise.all([
-      api.user.getLoginConfig(),
-      api.site.getSite().catch(() => null),
+      api.user.getLoginConfig(tenantQuery.value),
+      api.site.getSite(tenantQuery.value).catch(() => null),
     ]);
-    loginConfig.value = configRes.data;
-    siteConfig.value = siteRes?.data ?? null;
-    if (siteRes?.data) appStore.siteConfig = siteRes.data;
-    oauthProviders.value = configRes.data?.oauth ?? [];
-    tenantCode.value = configRes.data?.code ?? '';
-    if (configRes.data?.login?.password === false) {
-      if (configRes.data.login.sms) activeTab.value = 'sms';
-      else if (configRes.data.login.mail) activeTab.value = 'email';
-    }
-    if (configRes.data?.login?.captcha) {
-      showCaptcha.value = true;
-      await loadCaptcha();
-    }
-  } catch {
-    /* 配置加载失败不阻塞登录 */
+    if (siteRes?.data) applySiteData(siteRes.data);
+    if (configRes.data) applyLoginConfig(configRes.data, tenantQuery.value);
+    else configError.value = configRes.message || $t('登录配置加载失败');
+  } catch (ex) {
+    // 非法租户或配置加载失败要明确提示，不能静默落到其他租户
+    configError.value = ex instanceof Error ? ex.message : $t('登录配置加载失败');
   }
 });
 
@@ -725,6 +814,30 @@ onBeforeUnmount(() => {
 .login-alert {
   margin-bottom: 12px;
 }
+.tenant-context {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 12px;
+  min-width: 0;
+  margin-bottom: 12px;
+  padding: 9px 12px;
+  border: 1px solid var(--td-brand-color-3, #d9e1ff);
+  border-radius: 6px;
+  background: var(--td-brand-color-1, #f2f3ff);
+  color: var(--td-text-color-primary);
+  font-size: 13px;
+  line-height: 1.6;
+}
+.tenant-context-text {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.tenant-context-switch {
+  flex: 0 0 160px;
+  max-width: 100%;
+}
 .captcha-row {
   display: flex;
   align-items: center;
@@ -871,6 +984,13 @@ onBeforeUnmount(() => {
 
 @media (max-width: 480px) {
   .login-card {
+    width: 100%;
+  }
+  .tenant-context {
+    align-items: stretch;
+  }
+  .tenant-context-switch {
+    flex-basis: 100%;
     width: 100%;
   }
 }
