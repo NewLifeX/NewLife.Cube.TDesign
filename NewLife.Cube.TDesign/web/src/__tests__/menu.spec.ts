@@ -14,6 +14,7 @@ import {
   menuRemarkOf,
   menuTitleOf,
   mixSideMenus,
+  normalizeRouteUrl,
   resolveMenuIcon,
   searchMenuEntries,
   topMenus,
@@ -236,6 +237,31 @@ describe('菜单工具', () => {
     expect(topMenus(menus).map((item) => item.name)).toEqual(['School', 'Admin']);
     expect(mixSideMenus(menus, 1).map((item) => item.name)).toEqual(['Class', 'Student']);
     expect(mixSideMenus(menus, null).map((item) => item.name)).toEqual(['School', 'Admin']);
+  });
+});
+
+describe('历史根路径前缀兼容', () => {
+  it('~/ 与 /~/ 前缀均归一化为站内绝对路径，保留大小写', () => {
+    expect(normalizeRouteUrl('~/Admin/User')).toBe('/Admin/User');
+    expect(normalizeRouteUrl('/~/Admin/Log?userId=1')).toBe('/Admin/Log?userId=1');
+    expect(normalizeRouteUrl('Admin/Log')).toBe('/Admin/Log');
+    expect(normalizeRouteUrl('/Admin/Log')).toBe('/Admin/Log');
+    expect(normalizeRouteUrl('https://example.test/a')).toBe('https://example.test/a');
+    expect(normalizeRouteUrl('')).toBe('');
+  });
+
+  it('带历史前缀的菜单仍能匹配当前路由与查找链路', () => {
+    const child = menuNode({ id: 2, name: 'User', displayName: '用户', parentId: 1, url: '~/Admin/User' });
+    const legacy = menuNode({
+      id: 1,
+      name: 'Log',
+      displayName: '操作日志',
+      parentId: 0,
+      url: '/~/Admin/Log',
+      children: [child],
+    });
+    expect(findMenuByUrl([legacy, child], '/Admin/Log')).toBe(legacy);
+    expect(findMenuChain([legacy, child], '/Admin/User').map((item) => item.name)).toEqual(['Log', 'User']);
   });
 });
 

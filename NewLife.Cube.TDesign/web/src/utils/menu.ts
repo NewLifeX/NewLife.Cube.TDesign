@@ -168,11 +168,29 @@ export function searchMenuEntries(entries: MenuSearchEntry[], keyword: string, l
   return list.slice(0, limit);
 }
 
-/** 归一化菜单/路由 URL：小写、去尾斜杠、补前导斜杠（后端菜单可能存 `Admin/User`） */
-function normalizeUrl(value?: string | null): string {
-  const text = (value ?? '').toLowerCase().replace(/\/+$/, '');
+/**
+ * 归一化站内菜单/路由地址：兼容历史 ASP.NET 根路径前缀（`~/` 与 `/~/`）、补前导斜杠。
+ *
+ * 不做大小写转换，供真实跳转使用；仅解析站内路径，`http(s)://` 原样返回。
+ *
+ * @param value 菜单或快捷入口地址
+ * @returns 可用于路由跳转的站内地址
+ */
+export function normalizeRouteUrl(value?: string | null): string {
+  let text = (value ?? '').trim();
   if (!text) return '';
-  return text.startsWith('/') ? text : `/${text}`;
+  if (/^https?:\/\//i.test(text)) return text;
+  if (text.startsWith('/~/')) text = text.slice(3);
+  else if (text.startsWith('~/')) text = text.slice(2);
+  if (!text.startsWith('/')) text = `/${text}`;
+  return text;
+}
+
+/** 归一化菜单/路由 URL（用于匹配）：小写、去尾斜杠、兼容 `~/` 前缀与相对路径 */
+function normalizeUrl(value?: string | null): string {
+  const text = normalizeRouteUrl(value).toLowerCase().replace(/\/+$/, '');
+  if (!text) return '';
+  return text;
 }
 
 /**

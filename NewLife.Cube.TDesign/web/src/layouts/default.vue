@@ -206,7 +206,7 @@ import AiAssistant from '@/components/AiAssistant.vue';
 import TabContextMenu from '@/components/TabContextMenu.vue';
 import { useAppStore } from '@/stores/app';
 import { useUserStore } from '@/stores/user';
-import { filterMenus, findMenuByUrl, findMenuChain, mixSideMenus, topMenus } from '@/utils/menu';
+import { filterMenus, findMenuByUrl, findMenuChain, mixSideMenus, normalizeRouteUrl, topMenus } from '@/utils/menu';
 import { translate } from '@/utils/i18n';
 import { getTabMenuState, type TabMenuAction } from '@/utils/tabMenu';
 import { canSwitchTenant, saveTenant } from '@/utils/tenant';
@@ -514,7 +514,8 @@ const breadcrumb = computed(() => {
 
 function navigateTo(url: string, newWindow?: boolean) {
   if (!url) return;
-  const normalized = url.startsWith('/') || /^https?:/i.test(url) ? url : `/${url}`;
+  const normalized = normalizeRouteUrl(url);
+  if (!normalized) return;
   if (newWindow || /^https?:/i.test(normalized)) window.open(normalized, '_blank', 'noopener,noreferrer');
   else void router.push(normalized);
 }

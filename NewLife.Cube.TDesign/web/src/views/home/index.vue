@@ -119,7 +119,7 @@
               <!-- 快捷入口 -->
               <template v-else-if="widget.kind === 'quickLinks'">
                 <div v-if="widget.links?.length" class="links">
-                  <router-link v-for="link in widget.links" :key="link.url" :to="link.url" class="link">
+                  <router-link v-for="link in widget.links" :key="link.url" :to="normalizeRouteUrl(link.url)" class="link">
                     {{ link.name }}
                   </router-link>
                 </div>
@@ -197,6 +197,7 @@ import {
 } from '@newlifex/cube';
 import { api } from '@/api';
 import { translate, translateRoles } from '@/utils/i18n';
+import { normalizeRouteUrl } from '@/utils/menu';
 import AiDiagnose from '@/components/AiDiagnose.vue';
 
 const router = useRouter();
