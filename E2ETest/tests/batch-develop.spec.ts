@@ -54,7 +54,7 @@ test.describe('批量与开发操作', () => {
       const enableDialog = page.locator('.t-dialog:visible').filter({ hasText: '批量启用' });
       await expect(enableDialog).toBeVisible();
       await enableDialog.getByRole('button', { name: '确定' }).click();
-      await expect(page.locator('.t-message').filter({ hasText: '2 条已启用' })).toBeVisible();
+      await expect(page.locator('.t-message').filter({ hasText: /批量启用成功.*2/ })).toBeVisible();
       await expectEnable(page, [first.id, second.id], true);
 
       const rows2 = dataRows(page).filter({ hasText: prefix });
@@ -63,7 +63,7 @@ test.describe('批量与开发操作', () => {
       await page.locator('.batch-bar').getByRole('button', { name: '批量停用' }).click();
       const disableDialog = page.locator('.t-dialog:visible').filter({ hasText: '批量停用' });
       await disableDialog.getByRole('button', { name: '确定' }).click();
-      await expect(page.locator('.t-message').filter({ hasText: '2 条已停用' })).toBeVisible();
+      await expect(page.locator('.t-message').filter({ hasText: /批量(禁用|停用)成功.*2/ })).toBeVisible();
       await expectEnable(page, [first.id, second.id], false);
     } finally {
       await pageDelete(page, `${USER}/${first.id}`);

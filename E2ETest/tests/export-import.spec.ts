@@ -49,7 +49,10 @@ test.describe('导出与导入', () => {
     await page.goto('/Admin/User');
     await expect(page.locator('.t-table')).toBeVisible();
 
-    await page.locator('input.hidden-input[accept*=".csv"]').setInputFiles({
+    const chooserPromise = page.waitForEvent('filechooser');
+    await page.getByRole('button', { name: '导入', exact: true }).click();
+    const chooser = await chooserPromise;
+    await chooser.setFiles({
       name: 'users.csv',
       mimeType: 'text/csv',
       buffer: Buffer.from(csv, 'utf-8'),
@@ -75,7 +78,10 @@ test.describe('导出与导入', () => {
   test('非法 Excel 文件给出明确错误且不落库', async ({ page }) => {
     await page.goto('/Admin/User');
     await expect(page.locator('.t-table')).toBeVisible();
-    await page.locator('input.hidden-input[accept*=".xlsx"]').setInputFiles({
+    const chooserPromise = page.waitForEvent('filechooser');
+    await page.getByRole('button', { name: '导入', exact: true }).click();
+    const chooser = await chooserPromise;
+    await chooser.setFiles({
       name: 'broken.xlsx',
       mimeType: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
       buffer: Buffer.from('not a workbook', 'utf-8'),

@@ -46,12 +46,15 @@ test.describe('导入导出（Zip）', () => {
     const csv = `Id,Name,DisplayName,Password\n${id},${name},Zip导入,admin123\n`;
     const zip = buildZip([{ name: 'users.csv', content: csv }]);
 
-    // 工具栏有两个隐藏 file input（导入与自定义操作），按 accept 精确定位导入框
+    // 通过工具栏「导入」触发文件选择（导入前会记录页面/租户作用域，防止旧操作串页）
     const importResponsePromise = page.waitForResponse(
       (r) => r.url().includes('/import') && r.request().method() === 'POST',
       { timeout: 30000 },
     );
-    await page.locator('input.hidden-input[accept*=".zip"]').setInputFiles({
+    const chooserPromise = page.waitForEvent('filechooser');
+    await page.getByRole('button', { name: '导入', exact: true }).click();
+    const chooser = await chooserPromise;
+    await chooser.setFiles({
       name: 'users.zip',
       mimeType: 'application/zip',
       buffer: zip,
