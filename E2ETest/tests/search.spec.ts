@@ -148,7 +148,7 @@ test.describe('搜索区控件', () => {
     }
   });
 
-  test('数值输入按用户过滤（宿主无数值区间搜索项）', async ({ page }) => {
+  test('用户关联搜索按用户编号过滤（不出现裸数值区间）', async ({ page }) => {
     const prefix = uniqueName('e2e6-num');
     const own = await page.request
       .post('/api/Admin/Parameter', { data: { Name: `${prefix}-own`, Kind: 0, UserId: 1, Ex1: 0, Ex2: 0, Ex3: 0 } })
@@ -161,10 +161,12 @@ test.describe('搜索区控件', () => {
     try {
       await page.goto('/Admin/Parameter');
       await expect(page.locator('.t-table')).toBeVisible();
+      await page.getByRole('button', { name: /更多筛选/ }).click();
       const item = searchItem(page, '用户');
-      const input = item.locator('input').first();
-      await input.fill('1');
-      await input.press('Enter');
+      // 新版元数据的 UserId 为 itemType=user：应渲染远程用户选择，而不是「最小值/最大值」数值区间
+      await expect(item.locator('.t-input-number')).toHaveCount(0);
+      await item.locator('.t-select').click();
+      await page.locator('.t-select-option:visible').filter({ hasText: '管理员' }).first().click();
       await search(page);
       await expect(dataRows(page).filter({ hasText: `${prefix}-own` })).toHaveCount(1);
       await expect(dataRows(page).filter({ hasText: `${prefix}-other` })).toHaveCount(0);

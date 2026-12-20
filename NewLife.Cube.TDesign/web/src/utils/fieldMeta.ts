@@ -137,6 +137,12 @@ export function isBareNumericSearchField(field: DataField | null | undefined): b
   if (hasFieldDataSource(field)) return false;
   if (String(readMeta(field, 'lovCode') ?? '').trim()) return false;
   if (mapProviderOf(field)) return false;
+  // 地区、用户、富文本等显式 ItemType 自带专用搜索控件，不属于「纯数值列」。
+  // 只有真正的数值型 itemType 才继续按裸数值隐藏，避免 area3 等被误伤。
+  const itemType = String(readMeta(field, 'itemType') ?? '').trim().toLowerCase();
+  if (itemType && !/^(number|numeric|integer|int|int32|int64|decimal|double|float|money|percent|rate|amount)$/.test(itemType)) {
+    return false;
+  }
   return isNumericField(field);
 }
 

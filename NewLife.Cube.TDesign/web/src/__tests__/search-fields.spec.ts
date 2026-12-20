@@ -19,4 +19,10 @@ describe('搜索字段识别', () => {
     const count = { name: 'Count', typeName: 'Int32' } as DataField;
     expect(visibleSearchFields([userId, count]).map((field) => field.name)).toEqual(['UserId']);
   });
+
+  it('itemType=area3 的数值列参与筛选，不按裸数值列隐藏', () => {
+    const area = { name: 'AreaId', typeName: 'Int32', itemType: 'area3' } as DataField;
+    const count = { name: 'Count', typeName: 'Int32' } as DataField;
+    expect(visibleSearchFields([area, count]).map((field) => field.name)).toEqual(['AreaId']);
+  });
 });

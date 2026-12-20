@@ -120,9 +120,16 @@ test.describe('列表 ItemType', () => {
     await page.goto('/Admin/User');
     await expect(page.locator('.t-table')).toBeVisible();
     const headers = page.locator('.t-table thead th');
-    expect(await headers.filter({ hasText: '编号' }).first().evaluate((el) => getComputedStyle(el).width)).toBe('80px');
-    expect(await headers.filter({ hasText: '登录次数' }).first().evaluate((el) => getComputedStyle(el).width)).toBe('100px');
-    expect(await headers.filter({ hasText: '最后登录' }).first().evaluate((el) => getComputedStyle(el).width)).toBe('140px');
+    const widthOf = async (label: string) =>
+      Number.parseFloat(await headers.filter({ hasText: label }).first().evaluate((el) => getComputedStyle(el).width));
+    expect(await widthOf('编号')).toBe(80);
+    // 新版元数据为登录次数声明 80~100、为最后登录声明 150~170：按内容在区间内自适应
+    const loginsWidth = await widthOf('登录次数');
+    expect(loginsWidth).toBeGreaterThanOrEqual(80);
+    expect(loginsWidth).toBeLessThanOrEqual(100);
+    const lastLoginWidth = await widthOf('最后登录');
+    expect(lastLoginWidth).toBeGreaterThanOrEqual(150);
+    expect(lastLoginWidth).toBeLessThanOrEqual(170);
 
     await page.setViewportSize({ width: 720, height: 900 });
     const scroller = page.locator('.t-table__content');

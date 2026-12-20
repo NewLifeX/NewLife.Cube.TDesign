@@ -736,11 +736,20 @@ const columns = computed(() => {
     // 声明 minWidth/maxWidth 的列按区间自适应，未声明的列保持原宽度（SPA-21s）
     const widthConfig = resolveColumnWidthConfig(field, resolveColumnWidth(field));
     const kind = audit ? auditColumnKind(field) : '';
+    const classNames = [
+      `cube-col-${field.name}`,
+      widthConfig.adaptive ? 'cube-col-adaptive' : '',
+      kind ? `cube-audit-${kind}` : '',
+    ]
+      .filter(Boolean)
+      .join(' ');
     const column: Record<string, unknown> = {
       colKey: field.name,
       title: field.header || field.displayName || field.name,
       // 区间列不输出固定宽度（交给表格按内容撑开，上限由列样式硬截断）；未声明列保持原宽度
       width: widthConfig.width,
+      // 区间列同时给出最小宽度，表头与表体都带范围样式（TDesign 的 className 只落到 td）
+      minWidth: widthConfig.adaptive ? field.minWidth : undefined,
       // 区间列省略并悬浮看全文：内容超上限时显示 title
       ellipsis: widthConfig.adaptive ? { showTitle: true } : !isHtmlField(field) && !isMarkdownField(field),
       align: kind === 'conclusion' ? 'center' : resolveColumnAlign(field),
@@ -750,9 +759,8 @@ const columns = computed(() => {
       // 区间列不允许拖动：拖动会写成固定像素，与自适应语义冲突
       resizable: !widthConfig.adaptive && (widthConfig.declared || widthConfig.fixed),
       cell: (_h: any, { row }: any) => cellRender(field, row),
-      className: [`cube-col-${field.name}`, widthConfig.adaptive ? 'cube-col-adaptive' : '', kind ? `cube-audit-${kind}` : '']
-        .filter(Boolean)
-        .join(' '),
+      className: classNames,
+      thClassName: classNames,
     };
     // 审计页：详细信息列（失败原因/操作内容）给足宽度，不参与普通列宽压缩
     if (kind === 'detail') {
