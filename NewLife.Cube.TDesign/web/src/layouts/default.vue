@@ -139,8 +139,14 @@
               :theme="t.id === activeTabId ? 'primary' : 'default'"
               :closable="t.closable"
               class="tab-item"
+              role="tab"
+              :aria-selected="t.id === activeTabId"
+              aria-haspopup="menu"
+              tabindex="0"
               @click="activateTab(t)"
               @close="closeTabAndNavigate(t.id)"
+              @contextmenu="tabMenu?.open($event, t)"
+              @keydown="handleTabKeydown($event, t)"
             >
               {{ t.title }}
             </t-tag>
@@ -150,6 +156,7 @@
               </t-button>
             </t-dropdown>
           </div>
+          <TabContextMenu ref="tabMenu" :tabs="tabs" @select="onTabMenuSelect" />
           <router-view :key="viewKey" />
         </div>
       </t-content>
@@ -196,10 +203,12 @@ import AppSettings from '@/components/AppSettings.vue';
 import TenantSwitcher from '@/components/TenantSwitcher.vue';
 import NotificationBell from '@/components/NotificationBell.vue';
 import AiAssistant from '@/components/AiAssistant.vue';
+import TabContextMenu from '@/components/TabContextMenu.vue';
 import { useAppStore } from '@/stores/app';
 import { useUserStore } from '@/stores/user';
 import { filterMenus, findMenuByUrl, findMenuChain, mixSideMenus, topMenus } from '@/utils/menu';
 import { translate } from '@/utils/i18n';
+import { getTabMenuState, type TabMenuAction } from '@/utils/tabMenu';
 
 const route = useRoute();
 const router = useRouter();
@@ -258,6 +267,7 @@ watch(
 const tabs = ref<TabItem[]>([]);
 const activeTabId = ref('');
 const viewKey = ref(0);
+const tabMenu = ref<InstanceType<typeof TabContextMenu> | null>(null);
 const TABS_KEY = 'cube.tdesign.tabs';
 
 function loadTabs() {
@@ -281,22 +291,45 @@ function saveTabs() {
 
 function ensureHomeTab() {
   if (tabs.value.length) return;
-  tabs.value = [createTab('/home', '/home', '首页')];
+  tabs.value = [createTab('/home', '/home', translate('首页'))];
   activeTabId.value = tabs.value[0].id;
+}
+
+/** 解析页签标题：菜单页取菜单链路末级显示名，自建页取路由 meta 本地化标题 */
+function resolveTabTitle(path: string, fullPath?: string): string {
+  const target = path || '';
+  if (!isCustomPath(target)) {
+    const chain = findMenuChain(userStore.menus as MenuItem[], target);
+    if (chain.length) return chain[chain.length - 1].displayName || chain[chain.length - 1].name;
+  }
+  const resolved = router.resolve(fullPath || target);
+  return translate(String(resolved.meta.title || target));
+}
+
+/** 菜单加载或语言切换后，统一刷新已打开页签的标题（包括从 sessionStorage 恢复的旧标题） */
+function refreshTabTitles() {
+  if (!tabs.value.length) return;
+  let changed = false;
+  tabs.value = tabs.value.map((tab) => {
+    const title = resolveTabTitle(tab.path, tab.fullPath);
+    if (title && title !== tab.title) {
+      changed = true;
+      return { ...tab, title };
+    }
+    return tab;
+  });
+  if (changed) saveTabs();
 }
 
 function syncTab() {
   // 皮肤自建页面（首页/账号/通知/系统管理）没有对应菜单，直接使用路由标题；
   // 首页标签固定为 /home，避免带查询参数时重复生成不可关闭的首页标签
-  const custom = isCustomPath(route.path);
-  const chain = custom ? [] : findMenuChain(userStore.menus as MenuItem[], route.path);
-  const title = custom
-    ? translate((route.meta.title as string) || route.path)
-    : chain.length
-      ? chain[chain.length - 1].displayName || chain[chain.length - 1].name
-      : translate((route.meta.title as string) || route.path);
   const home = isHomePath(route.path);
-  const tab = createTab(home ? '/home' : route.path, home ? '/home' : route.fullPath, title);
+  const tab = createTab(
+    home ? '/home' : route.path,
+    home ? '/home' : route.fullPath,
+    resolveTabTitle(route.path, route.fullPath),
+  );
   tabs.value = openTab(tabs.value, tab);
   activeTabId.value = tab.id;
   saveTabs();
@@ -314,50 +347,134 @@ function activateTab(tab: TabItem) {
   void router.push(tab.fullPath);
 }
 
-function closeTabAndNavigate(id: string) {
-  const result = closeTab(tabs.value, id, activeTabId.value);
+/** 刷新目标标签：先切到目标（若尚未激活），再重建路由视图，不刷新整页 */
+async function refreshTab(tab: TabItem) {
+  if (!tabs.value.some((item) => item.id === tab.id)) return;
+  if (tab.id !== activeTabId.value) {
+    try {
+      await router.push(tab.fullPath);
+    } catch {
+      /* 导航被取消时仍刷新当前视图 */
+    }
+  }
+  viewKey.value += 1;
+}
+
+/** 关闭目标标签；仅当关闭的是当前标签时才跳到下一个标签 */
+async function closeTabTarget(tab: TabItem) {
+  if (!tab.closable || !tabs.value.some((item) => item.id === tab.id)) return;
+  const wasActive = tab.id === activeTabId.value;
+  const result = closeTab(tabs.value, tab.id, activeTabId.value);
   tabs.value = result.tabs;
   saveTabs();
-  if (result.nextActiveId) {
-    activeTabId.value = result.nextActiveId;
-    const next = tabs.value.find((t) => t.id === result.nextActiveId);
-    if (next) void router.push(next.fullPath);
+  if (!wasActive) return;
+  activeTabId.value = result.nextActiveId ?? tabs.value[0]?.id ?? '';
+  const next = tabs.value.find((t) => t.id === activeTabId.value);
+  if (next) await router.push(next.fullPath);
+  else {
+    ensureHomeTab();
+    await router.push('/home');
   }
 }
 
-const tabActions = computed(() => [
-  { content: translate('刷新当前页'), value: 'refresh' },
-  { content: translate('关闭当前'), value: 'current' },
-  { content: translate('关闭其它'), value: 'others' },
-  { content: translate('关闭全部'), value: 'all' },
-]);
+function closeTabAndNavigate(id: string) {
+  const tab = tabs.value.find((item) => item.id === id);
+  if (tab) void closeTabTarget(tab);
+}
+
+/** 关闭目标标签以外的全部可关闭标签；目标不是当前标签时切到目标 */
+async function closeOthersTarget(tab: TabItem) {
+  if (!tabs.value.some((item) => item.id === tab.id)) return;
+  if (!getTabMenuState(tabs.value, tab.id).closeOthers) return;
+  tabs.value = closeOtherTabs(tabs.value, tab.id);
+  saveTabs();
+  if (activeTabId.value !== tab.id || !tabs.value.some((item) => item.id === activeTabId.value)) {
+    activeTabId.value = tab.id;
+    await router.push(tab.fullPath);
+  }
+}
+
+/** 关闭全部可关闭标签并回到首页（固定标签保留） */
+async function closeAllTabsAndNavigate() {
+  if (!tabs.value.some((item) => item.closable)) return;
+  tabs.value = closeAllTabs(tabs.value);
+  if (!tabs.value.length) {
+    ensureHomeTab();
+  }
+  saveTabs();
+  const home = tabs.value.find((item) => item.id === activeTabId.value) ?? tabs.value[0];
+  if (!home) return;
+  activeTabId.value = home.id;
+  await router.push(home.fullPath);
+}
+
+const tabActions = computed(() => {
+  const state = getTabMenuState(tabs.value, activeTabId.value);
+  return [
+    { content: translate('刷新当前页'), value: 'refresh', disabled: !state.refresh },
+    { content: translate('关闭当前'), value: 'close', disabled: !state.close },
+    { content: translate('关闭其他'), value: 'closeOthers', disabled: !state.closeOthers },
+    { content: translate('关闭全部'), value: 'closeAll', disabled: !state.closeAll },
+  ];
+});
 
 function onTabAction(data: { value?: string | number }) {
-  const action = String(data.value ?? '');
-  if (action === 'refresh') refreshCurrentTab();
-  else if (action === 'current') closeTabAndNavigate(activeTabId.value);
-  else if (action === 'others') closeOthers();
-  else if (action === 'all') closeAll();
+  const action = String(data.value ?? '') as TabMenuAction;
+  const tab = tabs.value.find((item) => item.id === activeTabId.value);
+  if (tab) void applyTabMenuAction(action, tab);
 }
 
-function closeOthers() {
-  tabs.value = closeOtherTabs(tabs.value, activeTabId.value);
-  saveTabs();
-}
-
-function closeAll() {
-  tabs.value = closeAllTabs(tabs.value);
-  const home = tabs.value[0];
-  if (home) {
-    activeTabId.value = home.id;
-    void router.push(home.fullPath);
+/** 执行页签菜单动作；再次校验可用状态，防止已置灰的动作被执行 */
+async function applyTabMenuAction(action: TabMenuAction, tab: TabItem) {
+  const state = getTabMenuState(tabs.value, tab.id);
+  const enabled =
+    action === 'refresh'
+      ? state.refresh
+      : action === 'close'
+        ? state.close
+        : action === 'closeOthers'
+          ? state.closeOthers
+          : state.closeAll;
+  if (!enabled) return;
+  switch (action) {
+    case 'refresh':
+      await refreshTab(tab);
+      break;
+    case 'close':
+      await closeTabTarget(tab);
+      break;
+    case 'closeOthers':
+      await closeOthersTarget(tab);
+      break;
+    case 'closeAll':
+      await closeAllTabsAndNavigate();
+      break;
   }
-  saveTabs();
+}
+
+function onTabMenuSelect(action: TabMenuAction, tab: TabItem) {
+  void applyTabMenuAction(action, tab);
+}
+
+/** 页签键盘操作：Enter/Space 激活，Shift+F10 或菜单键打开右键菜单 */
+function handleTabKeydown(event: KeyboardEvent, tab: TabItem) {
+  if (event.target !== event.currentTarget) return;
+  if (event.key === 'ContextMenu' || (event.shiftKey && event.key === 'F10')) {
+    event.preventDefault();
+    void tabMenu.value?.open(event, tab);
+    return;
+  }
+  if (event.key === 'Enter' || event.key === ' ') {
+    event.preventDefault();
+    activateTab(tab);
+  }
 }
 
 /** 刷新当前页：重新挂载路由视图，不整页刷新 */
-function refreshCurrentTab() {
-  viewKey.value += 1;
+async function refreshCurrentTab() {
+  const active = tabs.value.find((item) => item.id === activeTabId.value);
+  if (active) await refreshTab(active);
+  else viewKey.value += 1;
 }
 
 // ── 菜单与面包屑 ──
@@ -514,6 +631,7 @@ async function init() {
   } catch {
     await router.push('/login');
   }
+  refreshTabTitles();
   syncTab();
 }
 

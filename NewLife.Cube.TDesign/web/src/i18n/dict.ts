@@ -104,6 +104,7 @@ export const DICT: Record<string, string> = {
   "隐藏": "Hide",
   "上移": "Move up",
   "下移": "Move down",
+  "关闭当前": "Close current",
   "关闭全部": "Close all",
   "关闭其他": "Close others",
   "深色模式": "Dark mode",
