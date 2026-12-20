@@ -103,6 +103,7 @@ import { useRoute, useRouter } from 'vue-router';
 import { MessagePlugin } from 'tdesign-vue-next';
 import type { AuthCategory, LoginConfig, SiteConfig } from '@newlifex/cube';
 import { api } from '@/api';
+import { acceptLoginSession, extractRefreshToken } from '@/utils/tokenRefresh';
 import { classifyAuthError } from '@/utils/authResult';
 import { validatePassword, validatePasswordConfirm } from '@/utils/password';
 
@@ -324,8 +325,10 @@ const onSubmit = async () => {
     };
     const token = data.accessToken || data.token;
     if (token) {
-      api.tokenManager.setToken(token, data.expireIn);
-      MessagePlugin.success($t('注册成功'));
+    api.tokenManager.setToken(token, data.expireIn);
+    // 注册后的自动登录不建立自动续期会话，并撤销此前可能遗留的续期凭据
+    acceptLoginSession(extractRefreshToken(data as Record<string, unknown>), false);
+    MessagePlugin.success($t('注册成功'));
       await router.push('/');
       return;
     }

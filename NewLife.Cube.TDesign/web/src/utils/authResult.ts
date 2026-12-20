@@ -6,6 +6,7 @@
  * 本模块把这些判定收敛为纯函数，登录页、注册页与单测共用同一口径。
  */
 import { ApiError } from '@newlifex/cube';
+import { extractRefreshToken } from '@/utils/tokenRefresh';
 
 /** 登录结果类型 */
 export type AuthOutcomeKind = 'success' | 'mfa' | 'captcha' | 'pending' | 'rateLimited' | 'error';
@@ -18,6 +19,8 @@ export interface AuthOutcome {
   message: string;
   /** 访问令牌（success） */
   accessToken?: string;
+  /** 刷新令牌（success；用于自动续期） */
+  refreshToken?: string;
   /** 令牌有效期（秒） */
   expireIn?: number;
   /** MFA 挂起令牌（mfa） */
@@ -105,6 +108,7 @@ export function classifyAuthPayload(code: unknown, message?: string | null, data
         kind: 'success',
         message: text || '登录成功',
         accessToken,
+        refreshToken: extractRefreshToken(payload) || undefined,
         expireIn: toNumber(payload.expireIn ?? payload.expire_in ?? payload.ExpireIn),
       };
     }

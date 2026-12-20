@@ -223,6 +223,7 @@ import { useAppStore } from '@/stores/app';
 import { useUserStore } from '@/stores/user';
 import LanguageSwitch from '@/components/LanguageSwitch.vue';
 import { classifyAuthError, classifyAuthPayload, type AuthOutcome } from '@/utils/authResult';
+import { acceptLoginSession, extractRefreshToken, getRememberLogin } from '@/utils/tokenRefresh';
 import { saveTenant } from '@/utils/tenant';
 import { resolveLoginRedirect } from '@/utils/redirect';
 
@@ -249,7 +250,7 @@ const pendingMessage = ref('');
 const pendingAccount = ref('');
 const pendingChannel = ref('Mail');
 const lockMessage = ref('');
-const remember = ref(false);
+const remember = ref(getRememberLogin());
 const tenantCode = ref('');
 const selectedTenantId = ref<number | null>(null);
 const rateLimitCountdown = ref(0);
@@ -421,10 +422,16 @@ function startRateLimit(seconds: number) {
 }
 
 /** 应用分流结果：成功写令牌并跳转，其余按类型给出界面反馈 */
-async function applyOutcome(outcome: AuthOutcome): Promise<boolean> {
+async function applyOutcome(
+  outcome: AuthOutcome,
+  login?: { remember: boolean; userName?: string },
+): Promise<boolean> {
   switch (outcome.kind) {
     case 'success':
-      if (outcome.accessToken) api.tokenManager.setToken(outcome.accessToken, outcome.expireIn);
+      if (outcome.accessToken) {
+        api.tokenManager.setToken(outcome.accessToken, outcome.expireIn);
+        acceptLoginSession(outcome.refreshToken, login?.remember === true, login?.userName);
+      }
       await finishLogin();
       return true;
     case 'mfa':
@@ -468,8 +475,11 @@ async function applyOutcome(outcome: AuthOutcome): Promise<boolean> {
 }
 
 /** 兼容成功响应的旧分支（code=0 但 message 带 mfa_required 等） */
-async function handleLoginResponse(res: { code: number; message?: string; data?: unknown }): Promise<boolean> {
-  return applyOutcome(classifyAuthPayload(res.code, res.message, res.data));
+async function handleLoginResponse(
+  res: { code: number; message?: string; data?: unknown },
+  login?: { remember: boolean; userName?: string },
+): Promise<boolean> {
+  return applyOutcome(classifyAuthPayload(res.code, res.message, res.data), login);
 }
 
 async function finishLogin(): Promise<void> {
@@ -497,9 +507,9 @@ async function handlePasswordLogin() {
       captchaCode: captchaCode.value || undefined,
       remember: remember.value,
     });
-    await handleLoginResponse(res);
+    await handleLoginResponse(res, { remember: remember.value, userName: form.username.trim() });
   } catch (ex) {
-    await applyOutcome(classifyAuthError(ex));
+    await applyOutcome(classifyAuthError(ex), { remember: remember.value, userName: form.username.trim() });
   } finally {
     loading.value = false;
   }
@@ -522,9 +532,10 @@ async function handleCodeLogin(category: 'mobile' | 'mail') {
   try {
     if (enableTenant.value) saveTenant(tenantCode.value.trim());
     const res = await api.user.login({ username: data.username, password: data.code, category });
-    await handleLoginResponse(res);
+    // 验证码登录与 Vue 皮肤同口径：默认具备记住登录状态的续期资格（后端仍下发 refreshToken 才真正生效）
+    await handleLoginResponse(res, { remember: true, userName: data.username.trim() });
   } catch (ex) {
-    await applyOutcome(classifyAuthError(ex));
+    await applyOutcome(classifyAuthError(ex), { remember: true, userName: data.username.trim() });
   } finally {
     loadingRef.value = false;
   }
@@ -549,6 +560,8 @@ async function submitMfa() {
     const token = res.data?.accessToken;
     if (token) {
       api.tokenManager.setToken(token, res.data?.expireIn);
+      const refreshToken = extractRefreshToken(res.data);
+      acceptLoginSession(refreshToken, remember.value, form.username.trim());
       mfaVisible.value = false;
       await finishLogin();
       return;

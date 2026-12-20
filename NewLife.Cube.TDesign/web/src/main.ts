@@ -10,15 +10,18 @@ import { applyDarkMode, loadDarkMode } from './utils/theme';
 import { applyHtmlLanguage, loadLanguage } from './utils/language';
 import { setupI18n } from './i18n';
 import { registerAppPresets } from './utils/presets';
+import { applySsoTokens, parseAuthFragment } from './utils/tokenRefresh';
 
 applyDarkMode(loadDarkMode());
 applyHtmlLanguage(loadLanguage());
 registerAppPresets();
 
 // SSO/OIDC 回跳可能以 #token= 传递访问令牌：先落库再从地址栏移除，避免令牌留在历史记录里
-const hashToken = extractTokenFromHash(window.location.hash);
+const authFragment = parseAuthFragment(window.location.hash);
+const hashToken = extractTokenFromHash(window.location.hash) || authFragment.token;
 if (hashToken) {
-  api.tokenManager.setToken(hashToken);
+  // 后端回跳同时带 refresh_token 与 u 时建立自动续期会话；缺少刷新凭据时只保留访问令牌
+  applySsoTokens(api.tokenManager, hashToken, authFragment);
   window.history.replaceState(null, '', window.location.pathname + window.location.search);
 }
 
