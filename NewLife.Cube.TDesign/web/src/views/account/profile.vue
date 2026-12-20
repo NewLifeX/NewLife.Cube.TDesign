@@ -5,6 +5,10 @@
       <t-card :title="$t('个人资料')" class="profile-card">
         <template #actions>
           <t-space>
+            <t-button variant="outline" :loading="exporting" data-testid="export-personal" @click="exportPersonal">
+              <template #icon><download-icon /></template>
+              {{ $t('导出个人数据') }}
+            </t-button>
             <t-button variant="outline" @click="router.push('/home')">{{ $t('返回首页') }}</t-button>
             <t-button variant="outline" @click="router.push('/account/security')">{{ $t('安全设置') }}</t-button>
             <t-button theme="primary" :loading="saving" @click="save">{{ $t('保存') }}</t-button>
@@ -86,6 +90,7 @@ import { translate as $t } from '@/utils/i18n';
 import { onMounted, reactive, ref } from 'vue';
 import { useRouter } from 'vue-router';
 import { MessagePlugin } from 'tdesign-vue-next';
+import { DownloadIcon } from 'tdesign-icons-vue-next';
 import type { UserInfo } from '@newlifex/cube';
 import { api } from '@/api';
 import { useUserStore } from '@/stores/user';
@@ -97,6 +102,7 @@ const userStore = useUserStore();
 const loading = ref(false);
 const saving = ref(false);
 const uploading = ref(false);
+const exporting = ref(false);
 const error = ref('');
 const avatarInput = ref<HTMLInputElement | null>(null);
 
@@ -211,6 +217,33 @@ async function save() {
     error.value = ex instanceof Error ? ex.message : '保存失败';
   } finally {
     saving.value = false;
+  }
+}
+
+/** 导出当前登录用户自己的数据：只请求本人入口，不带用户编号，不把令牌写进地址 */
+async function exportPersonal() {
+  exporting.value = true;
+  try {
+    const response = await api.client.request({
+      url: '/Admin/User/ExportData',
+      method: 'GET',
+      responseType: 'blob',
+    });
+    const blob = response instanceof Blob ? response : ((response as unknown as { data?: Blob }).data ?? null);
+    if (!blob || blob.size === 0) throw new Error($t('导出个人数据失败'));
+    const url = window.URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = 'personal-data.json';
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+    window.URL.revokeObjectURL(url);
+    MessagePlugin.success($t('个人数据已导出'));
+  } catch (ex) {
+    MessagePlugin.error(ex instanceof Error ? ex.message : $t('导出个人数据失败'));
+  } finally {
+    exporting.value = false;
   }
 }
 
