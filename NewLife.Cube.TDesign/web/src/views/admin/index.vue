@@ -35,6 +35,7 @@ import {
   FileIcon,
   NotificationIcon,
   SecuredIcon,
+  ServerIcon,
   SettingIcon,
   SystemSettingIcon,
   TimeIcon,
@@ -73,6 +74,7 @@ const groups = [
     entries: [
       { name: '定时作业', desc: 'CronJob 调度与执行记录', path: '/Cube/CronJob', icon: TimeIcon },
       { name: '工作台部件', desc: 'Widget 部件配置', path: '/Cube/Widget', icon: ChartIcon },
+      { name: '服务器信息', desc: '系统、会话、缓存、进程模块与程序集', path: '/Admin/Index/Main', icon: ServerIcon },
       { name: '接口型页面', desc: '无 /meta 控制器的降级说明与入口', path: '/admin/special', icon: SystemSettingIcon },
       { name: '消息中心', desc: '站内信列表、偏好与设备', path: '/notify', icon: NotificationIcon },
     ],

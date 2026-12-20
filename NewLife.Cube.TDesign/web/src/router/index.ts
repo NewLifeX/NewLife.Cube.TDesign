@@ -166,6 +166,13 @@ const routes: RouteRecordRaw[] = [
         meta: { title: '用户详情' },
       },
       {
+        // 服务器信息无法由 /meta 表达（会话、缓存、进程模块与程序集），整页自定义
+        path: 'Admin/Index/Main',
+        name: 'AdminServerInfo',
+        component: () => import('@/views/admin/server.vue'),
+        meta: { title: '服务器信息' },
+      },
+      {
         path: ':type+',
         name: 'DynamicPage',
         component: () => import('@/views/dynamic/DynamicPage.vue'),
