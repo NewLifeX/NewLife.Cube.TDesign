@@ -6,7 +6,8 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: read
+  # 推送 tag 时创建 GitHub Release，需要 contents: write
+  contents: write
   packages: write
   id-token: write
 
@@ -26,7 +27,7 @@ jobs:
     - name: Setup pnpm
       uses: pnpm/action-setup@v6
       with:
-        version: 9
+        version: 9.15.0
 
     - name: Setup node
       uses: actions/setup-node@v7
@@ -45,6 +46,8 @@ jobs:
       uses: actions/setup-dotnet@v6
       with:
         dotnet-version: |
+          6.x
+          7.x
           8.x
           9.x
           10.x
@@ -59,6 +62,12 @@ jobs:
     - name: Pack
       run: dotnet pack --no-build --version-suffix ${{ env.VERSION }} -c Release -o out NewLife.Cube.TDesign/NewLife.Cube.TDesign.csproj
 
+    - name: Verify packages
+      run: |
+        ls -1 out
+        test -n "$(find out -maxdepth 1 -name 'NewLife.Cube.TDesign.*.nupkg' -print -quit)"
+        test -n "$(find out -maxdepth 1 -name 'NewLife.Cube.TDesign.*.snupkg' -print -quit)"
+
     # 两条发布通道：
     #   1) 仓库 Secrets 配了 NUGET_KEY（或 NUGET_API_KEY）时优先用长期 API Key，兼容每月轮换的旧流程；
     #   2) 未配置时才走 OIDC 可信发布（nuget.org 上需为 NewLifeX/NewLife.Cube.TDesign 的发布工作流建策略）。
@@ -70,6 +79,9 @@ jobs:
         user: BigStone
 
     - name: Publish to GitHub Packages
+      id: ghpackages
+      # 镜像渠道失败只告警，不阻断 NuGet.org 正式发布
+      continue-on-error: true
       run: |
         dotnet nuget push ./out/*.nupkg --skip-duplicate --source https://nuget.pkg.github.com/NewLifeX/index.json --api-key ${{ github.token }}
 
@@ -82,3 +94,21 @@ jobs:
           exit 1
         fi
         dotnet nuget push ./out/*.nupkg --skip-duplicate --source https://api.nuget.org/v3/index.json --api-key "$NUGET_API_KEY"
+
+    - name: Create GitHub Release
+      # 仅 tag 推送时创建；workflow_dispatch 只发包
+      if: startsWith(github.ref, 'refs/tags/')
+      continue-on-error: true
+      env:
+        GH_TOKEN: ${{ github.token }}
+      run: |
+        set -euo pipefail
+        tag="$GITHUB_REF_NAME"
+        repo="$GITHUB_REPOSITORY"
+        if gh release view "$tag" --repo "$repo" >/dev/null 2>&1; then
+          echo "Release $tag 已存在，跳过"
+          exit 0
+        fi
+        shopt -s nullglob
+        assets=(out/*.nupkg out/*.snupkg)
+        gh release create "$tag" --repo "$repo" --title "$tag" --verify-tag --generate-notes "${assets[@]}"
