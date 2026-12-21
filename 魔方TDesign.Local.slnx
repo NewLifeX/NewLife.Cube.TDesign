@@ -1,0 +1,5 @@
+<Solution>
+  <Project Path="UserCenter/UserCenter.csproj" />
+  <Project Path="NewLife.Cube.TDesign/NewLife.Cube.TDesign.csproj" />
+  <Project Path="../NewLife.Cube/NewLife.Cube/NewLife.Cube.csproj" />
+</Solution>
