@@ -773,8 +773,6 @@ const columns = computed(() => {
   if (selectable.value) {
     list.unshift({ colKey: 'row-select', type: 'multiple', width: 50, align: 'center', fixed: 'left' });
   }
-  // 审计页：结论列紧跟主键，先看到成败再读细节（SPA-66r）
-  if (audit) list.sort(auditColumnOrder(displayFields.value));
   list.push({
     colKey: 'operations',
     title: $t('操作'),
@@ -785,32 +783,6 @@ const columns = computed(() => {
   });
   return list;
 });
-
-/**
- * 审计页列序：主键 → 结论列 → 其余 → 详情列 → 时间列，让「成败」先于细节出现。
- *
- * @param fields 展示字段
- * @returns 比较函数
- */
-function auditColumnOrder(fields: DataField[]) {
-  const weight = (field: DataField | undefined): number => {
-    if (!field) return 2;
-    const kind = auditColumnKind(field);
-    if (kind === 'conclusion') return 1;
-    if (kind === 'detail') return 3;
-    if (isPkField(field)) return 0;
-    return 2;
-  };
-  const rank = new Map(fields.map((field, index) => [field.name, index]));
-  return (a: any, b: any) => {
-    const fa = fields.find((field) => field.name === a.colKey);
-    const fb = fields.find((field) => field.name === b.colKey);
-    const wa = weight(fa);
-    const wb = weight(fb);
-    if (wa !== wb) return wa - wb;
-    return (rank.get(a.colKey) ?? 0) - (rank.get(b.colKey) ?? 0);
-  };
-}
 
 /** 操作列：详情 / 编辑 / 删除（软删除行显示恢复） */function operationCell(row: Record<string, unknown>) {
   const buttons: any[] = [h('a', { class: 'op-link', onClick: () => void openDetail(row) }, $t('详情'))];
@@ -833,6 +805,13 @@ function rowClassName({ row }: { row: Record<string, unknown> }): string {
 // ── 单元格渲染 ──
 function cellRender(field: DataField, record: Record<string, unknown>) {
   const value = rawFieldValue(record, field);
+  if (auditMode.value && auditColumnKind(field) === 'conclusion') {
+    const ok = value === true || value === 1 || value === '1' || value === 'true' || value === 'True';
+    return h('span', { class: ['audit-result-badge', ok ? 'audit-result-badge--success' : 'audit-result-badge--fail'] }, [
+      h('span', { class: 'audit-result-badge__icon', 'aria-hidden': 'true' }, ok ? '✓' : '✕'),
+      h('span', $t(ok ? '成功' : '失败')),
+    ]);
+  }
   const link = resolveFieldLink(field, record);
   if (link) {
     if (field.dataAction) {
@@ -2626,22 +2605,36 @@ onBeforeUnmount(() => {
   text-overflow: ellipsis;
 }
 
-/* 审计日志页（SPA-66r）：结论列居中、醒目；详情列放宽并允许换行阅读 */
-.cube-audit-table :deep(.cube-audit-conclusion) {
+/* 审计日志页（SPA-66r）：结论列换成带状态符号的柔和胶囊；详情列沿用区间列的单行省略 */
+.cube-audit-table :deep(.audit-result-badge) {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 2px 11px 2px 8px;
+  border: 1px solid transparent;
+  border-radius: 999px;
+  font-size: 12px;
   font-weight: 600;
+  line-height: 20px;
+  white-space: nowrap;
+  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.05);
 }
-.cube-audit-table :deep(.cube-audit-conclusion .t-tag) {
-  min-width: 56px;
-  justify-content: center;
+.cube-audit-table :deep(.audit-result-badge__icon) {
+  font-size: 11px;
+  line-height: 1;
+}
+.cube-audit-table :deep(.audit-result-badge--success) {
+  color: #047857;
+  border-color: #a7f3d0;
+  background: linear-gradient(135deg, #ecfdf5 0%, #d1fae5 100%);
+}
+.cube-audit-table :deep(.audit-result-badge--fail) {
+  color: #b91c1c;
+  border-color: #fecaca;
+  background: linear-gradient(135deg, #fef2f2 0%, #fee2e2 100%);
 }
 .cube-audit-table :deep(.cube-audit-detail) {
-  white-space: normal;
-  word-break: break-word;
   line-height: 1.6;
-  /* 详情列恒为区间列（后端给 MinWidth/MaxWidth）：覆盖 .cube-col-adaptive 的单行省略，允许换行阅读 */
-  max-width: none !important;
-  overflow: visible !important;
-  text-overflow: clip !important;
 }
 </style>
 
