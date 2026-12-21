@@ -52,6 +52,20 @@ export function loadThemeMode(): ThemeMode {
   return value === 'light' || value === 'dark' || value === 'auto' ? value : 'auto';
 }
 
+/** 是否已有用户主动选择的主题（未选择时允许应用站点默认值） */
+export function hasThemeModePreference(): boolean {
+  const value = read(THEME_KEY);
+  return value === 'light' || value === 'dark' || value === 'auto';
+}
+
+/** 将皮肤设置的 DefaultTheme 归一为界面主题模式；system 映射为 auto */
+export function normalizeDefaultTheme(value: unknown): ThemeMode | null {
+  const text = typeof value === 'string' ? value.trim().toLowerCase() : '';
+  if (text === 'auto' || text === 'system') return 'auto';
+  if (text === 'light' || text === 'dark') return text;
+  return null;
+}
+
 /** 保存主题偏好 */
 export function saveThemeMode(mode: ThemeMode): void {
   write(THEME_KEY, mode);

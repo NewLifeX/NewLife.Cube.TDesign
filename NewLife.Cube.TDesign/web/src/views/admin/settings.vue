@@ -1,5 +1,5 @@
 <!--
-  设置中心（H-04）：5 个单对象配置 + 4 个列表型配置。
+  设置中心（H-04）：6 个单对象配置 + 4 个列表型配置。
   单对象配置内嵌表单直接读写；列表型配置跳到对应实体页，保持一处维护。
 -->
 <template>
@@ -7,7 +7,7 @@
     <div class="page-head">
       <div>
         <h2>{{ $t('设置中心') }}</h2>
-        <p>{{ $t('基本/系统/星尘/数据中间件/魔方为单对象配置；短信/邮件/OAuth/访问规则为列表型配置。') }}</p>
+        <p>{{ $t('基本/系统/星尘/数据中间件/魔方/TDesign 皮肤为单对象配置；短信/邮件/OAuth/访问规则为列表型配置。') }}</p>
       </div>
     </div>
 
@@ -77,6 +77,8 @@ interface SettingsEntry {
   controller: string;
   path: string;
   kind: 'form' | 'list';
+  /** 界面标题词条；优先于 /meta 标题，避免服务端标题未翻译时显示英文 */
+  title?: string;
 }
 
 const entries: SettingsEntry[] = [
@@ -85,6 +87,7 @@ const entries: SettingsEntry[] = [
   { controller: 'Star', path: '/Admin/Star', kind: 'form' },
   { controller: 'XCode', path: '/Admin/XCode', kind: 'form' },
   { controller: 'Cube', path: '/Admin/Cube', kind: 'form' },
+  { controller: 'TDesign', path: '/Admin/TDesign', kind: 'form', title: 'TDesign 皮肤设置' },
   { controller: 'SmsConfig', path: '/Admin/SmsConfig', kind: 'list' },
   { controller: 'MailConfig', path: '/Admin/MailConfig', kind: 'list' },
   { controller: 'OAuthConfig', path: '/Admin/OAuthConfig', kind: 'list' },
@@ -106,6 +109,7 @@ const listCount = ref<number | null>(null);
 const current = computed(() => entries.find((entry) => entry.controller === active.value));
 
 function titleOf(entry: SettingsEntry): string {
+  if (entry.title) return $t(entry.title);
   return titles[entry.controller] || entry.controller;
 }
 

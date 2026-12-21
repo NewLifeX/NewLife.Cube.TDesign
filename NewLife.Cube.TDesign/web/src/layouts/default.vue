@@ -656,6 +656,11 @@ async function init() {
     /* 站点配置失败不阻塞 */
   }
   try {
+    await appStore.fetchSkinSetting();
+  } catch {
+    /* 皮肤设置失败不阻塞 */
+  }
+  try {
     await userStore.fetchUserInfo();
     await userStore.fetchMenus();
   } catch {

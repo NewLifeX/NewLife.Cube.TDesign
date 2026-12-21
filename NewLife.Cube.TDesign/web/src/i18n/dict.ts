@@ -1073,7 +1073,7 @@ export const DICT: Record<string, string> = {
   "后端消息": "Backend message",
   "团队任一已读": "Any team member read",
   "地址已复制": "Address copied",
-  "基本/系统/星尘/数据中间件/魔方为单对象配置；短信/邮件/OAuth/访问规则为列表型配置。": "Basic, system, star, data middleware and Cube are single-object settings; SMS, mail, OAuth and access rules are list settings.",
+  "基本/系统/星尘/数据中间件/魔方/TDesign 皮肤为单对象配置；短信/邮件/OAuth/访问规则为列表型配置。": "Basic, system, star, data middleware, Cube and TDesign skin are single-object settings; SMS, mail, OAuth and access rules are list settings.",
   "处理结果（可选）": "Result (optional)",
   "外观与语言": "Appearance & language",
   "多租户切换：一个账号可进入多个租户与系统管理后台": "Tenant switch: one account can enter multiple tenants and the admin console",
@@ -1306,4 +1306,5 @@ export const DICT: Record<string, string> = {
   "成员列表加载失败：{0}": "Failed to load members: {0}",
   "角色列表加载失败：{0}": "Failed to load roles: {0}",
   "新增关系（预填租户）": "New relation (tenant prefilled)",
+  "TDesign 皮肤设置": "TDesign skin settings",
 };

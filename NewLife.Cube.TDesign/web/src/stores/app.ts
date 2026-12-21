@@ -4,9 +4,11 @@ import { api } from '@/api';
 import { applyDarkMode } from '@/utils/theme';
 import {
   applyChrome,
+  hasThemeModePreference,
   loadDensity,
   loadLayout,
   loadThemeMode,
+  normalizeDefaultTheme,
   resolveDark,
   saveDensity,
   saveLayout,
@@ -31,6 +33,7 @@ export const useAppStore = defineStore('app', {
       darkMode: resolveDark(themeMode),
       layout: layout as LayoutMode,
       density: density as DensityMode,
+      skinSettingLoaded: false,
       siteConfig: null as SiteConfig | null,
     };
   },
@@ -43,12 +46,12 @@ export const useAppStore = defineStore('app', {
     toggleCollapsed() {
       this.collapsed = !this.collapsed;
     },
-    /** 设置主题三态并落盘、应用 */
-    setThemeMode(mode: ThemeMode) {
+    /** 设置主题三态并应用；persist=false 用于站点默认值，不写入本地偏好 */
+    setThemeMode(mode: ThemeMode, persist = true) {
       this.themeMode = mode;
       this.darkMode = resolveDark(mode);
       applyDarkMode(this.darkMode);
-      saveThemeMode(mode);
+      if (persist) saveThemeMode(mode);
       this.watchSystemTheme();
     },
     /** 深/浅两态快捷切换 */
@@ -95,6 +98,20 @@ export const useAppStore = defineStore('app', {
     async fetchSiteConfig() {
       const res = await api.site.getSite();
       if (res.data) this.siteConfig = res.data;
+    },
+    /** 读取皮肤专属设置，仅当用户尚未手动选择主题时应用站点默认明暗主题 */
+    async fetchSkinSetting() {
+      if (this.skinSettingLoaded) return;
+      this.skinSettingLoaded = true;
+      try {
+        const res = await api.client.get('/api/Admin/TDesign');
+        const body = res?.data as Record<string, unknown> | undefined;
+        const inner = (body?.data ?? body ?? {}) as Record<string, unknown>;
+        const mode = normalizeDefaultTheme(inner.defaultTheme ?? inner.DefaultTheme);
+        if (mode && !hasThemeModePreference()) this.setThemeMode(mode, false);
+      } catch {
+        /* 皮肤设置读取失败沿用浏览器主题偏好，不阻塞页面 */
+      }
     },
   },
 });
