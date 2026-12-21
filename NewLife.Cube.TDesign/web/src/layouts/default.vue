@@ -169,14 +169,17 @@
 </template>
 
 <script setup lang="ts">
-import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue';
+import { computed, h, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import { MessagePlugin } from 'tdesign-vue-next';
 import {
+  CloseCircleIcon,
+  CloseIcon,
   HomeIcon,
   LogoutIcon,
   MenuFoldIcon,
   MenuUnfoldIcon,
+  MinusCircleIcon,
   MoonIcon,
   MoreIcon,
   RefreshIcon,
@@ -413,10 +416,30 @@ async function closeAllTabsAndNavigate() {
 const tabActions = computed(() => {
   const state = getTabMenuState(tabs.value, activeTabId.value);
   return [
-    { content: translate('刷新当前页'), value: 'refresh', disabled: !state.refresh },
-    { content: translate('关闭当前'), value: 'close', disabled: !state.close },
-    { content: translate('关闭其他'), value: 'closeOthers', disabled: !state.closeOthers },
-    { content: translate('关闭全部'), value: 'closeAll', disabled: !state.closeAll },
+    {
+      content: translate('刷新当前页'),
+      value: 'refresh',
+      disabled: !state.refresh,
+      prefixIcon: () => h(RefreshIcon, { 'aria-hidden': 'true' }),
+    },
+    {
+      content: translate('关闭当前'),
+      value: 'close',
+      disabled: !state.close,
+      prefixIcon: () => h(CloseIcon, { 'aria-hidden': 'true' }),
+    },
+    {
+      content: translate('关闭其他'),
+      value: 'closeOthers',
+      disabled: !state.closeOthers,
+      prefixIcon: () => h(MinusCircleIcon, { 'aria-hidden': 'true' }),
+    },
+    {
+      content: translate('关闭全部'),
+      value: 'closeAll',
+      disabled: !state.closeAll,
+      prefixIcon: () => h(CloseCircleIcon, { 'aria-hidden': 'true' }),
+    },
   ];
 });
 

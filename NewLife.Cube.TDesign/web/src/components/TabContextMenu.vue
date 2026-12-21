@@ -20,6 +20,7 @@
         data-action="refresh"
         @click="select('refresh')"
       >
+        <RefreshIcon class="tab-context-icon" aria-hidden="true" />
         {{ $t('刷新当前页') }}
       </button>
       <div class="tab-context-separator" role="separator" />
@@ -31,6 +32,7 @@
         :disabled="!state.close"
         @click="select('close')"
       >
+        <CloseIcon class="tab-context-icon" aria-hidden="true" />
         {{ $t('关闭当前') }}
       </button>
       <button
@@ -41,6 +43,7 @@
         :disabled="!state.closeOthers"
         @click="select('closeOthers')"
       >
+        <MinusCircleIcon class="tab-context-icon" aria-hidden="true" />
         {{ $t('关闭其他') }}
       </button>
       <button
@@ -51,6 +54,7 @@
         :disabled="!state.closeAll"
         @click="select('closeAll')"
       >
+        <CloseCircleIcon class="tab-context-icon" aria-hidden="true" />
         {{ $t('关闭全部') }}
       </button>
     </div>
@@ -59,6 +63,7 @@
 
 <script setup lang="ts">
 import { computed, nextTick, onBeforeUnmount, ref } from 'vue';
+import { CloseCircleIcon, CloseIcon, MinusCircleIcon, RefreshIcon } from 'tdesign-icons-vue-next';
 import type { TabItem } from '@newlifex/cube';
 import {
   clampTabMenuPosition,
@@ -223,6 +228,7 @@ defineExpose({ open, close });
 .tab-context-item {
   display: flex;
   align-items: center;
+  gap: 8px;
   width: 100%;
   padding: 6px 12px;
   border: 0;
@@ -235,6 +241,12 @@ defineExpose({ open, close });
   text-align: left;
   white-space: nowrap;
   cursor: pointer;
+}
+.tab-context-icon {
+  flex: none;
+  width: 16px;
+  height: 16px;
+  color: currentColor;
 }
 .tab-context-item:hover:not(:disabled) {
   background: var(--td-bg-color-container-hover);
