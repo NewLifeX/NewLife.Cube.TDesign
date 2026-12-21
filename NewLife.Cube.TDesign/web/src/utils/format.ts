@@ -235,7 +235,7 @@ export function resolveFieldLink(
   field: DataField,
   record: Record<string, unknown>,
 ): { href: string; text: string; target: '_blank' | '_self' } | null {
-  if (!field.url) return null;
+  if (!field.url || !linkTemplateHasValue(field.url, record)) return null;
   const href = String(field.url).replace(/\{(\w+)\}/g, (_, key: string) => {
     const value = getFieldValue(record, key);
     return value === undefined || value === null ? '' : encodeURIComponent(String(value));
@@ -248,6 +248,14 @@ export function resolveFieldLink(
   const text = rawText || formatFieldValue(field, rawFieldValue(record, field)) || String(field.displayName ?? '');
   const target = field.target === '_blank' ? '_blank' : '_self';
   return { href, text, target };
+}
+
+/** URL 模板中的 {字段} 是否都有行值；没有占位符视为有效（空 TraceId 不生成星尘坏链接） */
+function linkTemplateHasValue(template: string, record: Record<string, unknown>): boolean {
+  return Array.from(template.matchAll(/\{(\w+)\}/g), (match) => match[1]).every((key) => {
+    const value = getFieldValue(record, key);
+    return value !== undefined && value !== null && value !== '';
+  });
 }
 
 /** 图片 / 颜色单元格外壳判定（供表格自定义渲染使用） */

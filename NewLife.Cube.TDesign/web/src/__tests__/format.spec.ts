@@ -99,6 +99,15 @@ describe('resolveFieldLink', () => {
   it('无 url 返回 null', () => {
     expect(resolveFieldLink(field({}), { value: 1 })).toBeNull();
   });
+
+  it('占位字段为空时不生成链接，空 TraceId 不再拼出坏地址', () => {
+    const link = field({ name: 'TraceId', url: 'http://trace/{TraceId}', target: '_blank', text: '追踪' });
+    expect(resolveFieldLink(link, { traceId: '' })).toBeNull();
+    expect(resolveFieldLink(link, {})).toBeNull();
+    expect(resolveFieldLink(link, { TraceId: 'abc' })).not.toBeNull();
+    // 没有行占位符的静态链接不受空行值影响
+    expect(resolveFieldLink(field({ name: 'Members', url: '/Admin/TenantUser/Manage?tenantId=1' }), {})).not.toBeNull();
+  });
 });
 
 describe('辅助函数', () => {
